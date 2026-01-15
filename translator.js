@@ -1,11 +1,11 @@
-#!/usr/bin/env node
 /**
  * SRT Professional Translator - Node.js Edition
- * Automatic subtitle translation using Claude Sonnet 4.5
+ * Automatic subtitle translation using Claude AI
  *
  * Features:
+ * - Three translation modes: Standard, Optimized, and AUTO (intelligent)
  * - Automatic language detection
- * - Smart batch processing
+ * - Smart batch processing with complexity analysis
  * - Retry logic
  * - Progress tracking
  */
@@ -14,77 +14,64 @@ const fs = require('fs').promises;
 const path = require('path');
 const readline = require('readline');
 
+const {
+  colors,
+  LANGUAGE_NAMES,
+  log,
+  logError,
+  logSuccess,
+  logInfo,
+  logWarning,
+  detectLanguage,
+  analyzeComplexity,
+  sleep,
+} = require('./utils');
+
 // ============================================================================
 // CONFIGURATION - Edit these values as needed
 // ============================================================================
 
 const CONFIG = {
-  // Target language
-  targetLanguage: 'he', // Hebrew (ISO 639-1 code)
-  targetLanguageName: 'Hebrew', // Full name for display
+  targetLanguage: 'he',
+  targetLanguageName: 'Hebrew',
 
-  // Claude model
-  modelName: 'claude-sonnet-4-20250514', // Claude Sonnet 4.5
+  mode: 'auto', // 'standard', 'optimized', or 'auto'
 
-  // Translation settings
-  batchSize: 15, // SMALL batch size (best quality)
-  maxRetries: 3, // Retry attempts for failed translations
-  delayBetweenBatches: 500, // Milliseconds between batches
-
-  // API configuration files (tried in order)
+  modes: {
+    standard: {
+      modelName: 'claude-sonnet-4-20250514',
+      batchSize: 15,
+      maxRetries: 3,
+      delayBetweenBatches: 500,
+      description: 'Claude Sonnet 4.5 - Always best quality, higher cost',
+    },
+    optimized: {
+      modelName: 'claude-haiku-4-5-20251001',
+      batchSize: 50,
+      maxRetries: 3,
+      delayBetweenBatches: 300,
+      description: 'Claude Haiku 4.5 - Always optimized, much lower cost',
+    },
+    auto: {
+      modelSimple: 'claude-haiku-4-5-20251001',
+      modelComplex: 'claude-sonnet-4-20250514',
+      batchSizeSimple: 50,
+      batchSizeComplex: 15,
+      maxRetries: 3,
+      delayBetweenBatches: 400,
+      description: 'AUTO - Intelligent selection per batch (RECOMMENDED)',
+    },
+  },
   configFiles: ['config.json', 'translator_config.json', '.env'],
-
-  // File encoding to try
   encodings: ['utf8', 'latin1', 'ascii'],
 };
 
-// ============================================================================
-// UTILITIES
-// ============================================================================
-
-const colors = {
-  reset: '\x1b[0m',
-  bright: '\x1b[1m',
-  red: '\x1b[31m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  magenta: '\x1b[35m',
-  cyan: '\x1b[36m',
-};
-
-function log(message, color = 'reset') {
-  console.log(`${colors[color]}${message}${colors.reset}`);
-}
-
-function logError(message) {
-  console.error(`${colors.red}❌ ${message}${colors.reset}`);
-}
-
-function logSuccess(message) {
-  log(`✅ ${message}`, 'green');
-}
-
-function logInfo(message) {
-  log(`ℹ️  ${message}`, 'blue');
-}
-
-function logWarning(message) {
-  log(`⚠️  ${message}`, 'yellow');
-}
-
-// ============================================================================
-// API KEY MANAGEMENT
-// ============================================================================
-
 async function loadApiKey() {
-  // Try environment variable first
   if (process.env.ANTHROPIC_API_KEY) {
     logSuccess('API Key loaded from environment variable');
     return process.env.ANTHROPIC_API_KEY;
   }
 
-  // Try config files
   for (const configFile of CONFIG.configFiles) {
     try {
       const configPath = path.join(process.cwd(), configFile);
@@ -133,8 +120,7 @@ async function createConfigTemplate() {
   const template = {
     ANTHROPIC_API_KEY: 'sk-ant-api03-YOUR-API-KEY-HERE',
     target_language: CONFIG.targetLanguage,
-    model_name: CONFIG.modelName,
-    batch_size: CONFIG.batchSize,
+    mode: 'auto', // 'standard', 'optimized', or 'auto'
   };
 
   try {
@@ -146,17 +132,10 @@ async function createConfigTemplate() {
   }
 }
 
-// ============================================================================
 // SRT PARSING
-// ============================================================================
-
 function parseSRT(content) {
   const subtitles = [];
-
-  // More robust regex pattern - FIXED VERSION
-  // Split by double newlines first, then parse each block
   const blocks = content.split(/\n\s*\n/);
-
   for (const block of blocks) {
     const lines = block.trim().split('\n');
     if (lines.length < 3) continue;
@@ -165,7 +144,6 @@ function parseSRT(content) {
     const timing = lines[1].trim();
     const text = lines.slice(2).join('\n').trim();
 
-    // Validate timing format
     if (timing.includes('-->') && text) {
       subtitles.push({
         number,
@@ -180,7 +158,6 @@ function parseSRT(content) {
 }
 
 async function readSRTFile(filePath) {
-  // Try multiple encodings
   for (const encoding of CONFIG.encodings) {
     try {
       const content = await fs.readFile(filePath, encoding);
@@ -201,86 +178,10 @@ async function readSRTFile(filePath) {
 }
 
 // ============================================================================
-// LANGUAGE DETECTION
-// ============================================================================
-
-const LANGUAGE_NAMES = {
-  en: 'English',
-  es: 'Spanish',
-  fr: 'French',
-  de: 'German',
-  it: 'Italian',
-  pt: 'Portuguese',
-  ru: 'Russian',
-  ja: 'Japanese',
-  ko: 'Korean',
-  zh: 'Chinese',
-  ar: 'Arabic',
-  tr: 'Turkish',
-  nl: 'Dutch',
-  pl: 'Polish',
-  sv: 'Swedish',
-  da: 'Danish',
-  no: 'Norwegian',
-  fi: 'Finnish',
-  he: 'Hebrew',
-};
-
-function detectLanguage(text) {
-  if (!text || text.length < 20) {
-    return {code: 'en', name: 'English', confidence: 0.5};
-  }
-
-  // Character-based detection
-  const latin = (text.match(/[a-zA-Z]/g) || []).length;
-  const cyrillic = (text.match(/[а-яА-Я]/g) || []).length;
-  const arabic = (text.match(/[\u0600-\u06FF]/g) || []).length;
-  const cjk = (text.match(/[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff]/g) || [])
-    .length;
-  const hebrew = (text.match(/[\u0590-\u05FF]/g) || []).length;
-
-  const totalChars = text.replace(/[\s\d\W]/g, '').length;
-
-  if (totalChars === 0) {
-    return {code: 'en', name: 'English', confidence: 0.3};
-  }
-
-  // Check ratios
-  if (cyrillic / totalChars > 0.3)
-    return {code: 'ru', name: 'Russian', confidence: 0.7};
-  if (arabic / totalChars > 0.3)
-    return {code: 'ar', name: 'Arabic', confidence: 0.7};
-  if (cjk / totalChars > 0.3)
-    return {code: 'ja', name: 'Japanese/Chinese/Korean', confidence: 0.7};
-  if (hebrew / totalChars > 0.3)
-    return {code: 'he', name: 'Hebrew', confidence: 0.7};
-
-  // Latin script - identify specific language
-  const lowerText = text.toLowerCase();
-  if (/\b(the|and|is|are|was|were|have|has)\b/.test(lowerText)) {
-    return {code: 'en', name: 'English', confidence: 0.8};
-  }
-  if (/\b(el|la|los|las|de|que|y|es)\b/.test(lowerText)) {
-    return {code: 'es', name: 'Spanish', confidence: 0.8};
-  }
-  if (/\b(le|la|les|de|que|et|est)\b/.test(lowerText)) {
-    return {code: 'fr', name: 'French', confidence: 0.8};
-  }
-  if (/\b(der|die|das|und|ist|sind)\b/.test(lowerText)) {
-    return {code: 'de', name: 'German', confidence: 0.8};
-  }
-  if (/\b(og|er|en|det|som)\b/.test(lowerText)) {
-    return {code: 'no', name: 'Norwegian', confidence: 0.8};
-  }
-
-  return {code: 'en', name: 'English', confidence: 0.6};
-}
-
-// ============================================================================
 // CLAUDE API
 // ============================================================================
 
-async function callClaudeAPI(apiKey, systemPrompt, userContent) {
+async function callClaudeAPI(apiKey, systemPrompt, userContent, modelName) {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -289,9 +190,9 @@ async function callClaudeAPI(apiKey, systemPrompt, userContent) {
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: CONFIG.modelName,
+      model: modelName,
       max_tokens: 8000,
-      system: systemPrompt, // System message - like ChatGPT
+      system: systemPrompt,
       messages: [
         {
           role: 'user',
@@ -368,8 +269,29 @@ async function translateBatch(
   sourceLanguage,
   context,
   batchNum,
-  maxRetries = CONFIG.maxRetries,
 ) {
+  // Determine model and settings based on mode
+  let modelName, batchSize, maxRetries, analysis;
+
+  if (CONFIG.mode === 'auto') {
+    analysis = analyzeComplexity(texts, CONFIG.modes.auto);
+    modelName = analysis.model;
+    batchSize = analysis.batchSize;
+    maxRetries = CONFIG.modes.auto.maxRetries;
+
+    // Show analysis for AUTO mode
+    log(`  🤖 AUTO: ${analysis.reasoning}`, 'cyan');
+    log(
+      `     Metrics: Avg length=${analysis.metrics.avgLength}, Vocabulary=${analysis.metrics.uniqueRatio}%, Score=${analysis.metrics.complexityScore}/7`,
+      'cyan',
+    );
+  } else {
+    const mode = CONFIG.modes[CONFIG.mode];
+    modelName = mode.modelName;
+    batchSize = mode.batchSize;
+    maxRetries = mode.maxRetries;
+  }
+
   const systemPrompt = createSystemPrompt(
     sourceLanguage,
     CONFIG.targetLanguage,
@@ -382,10 +304,17 @@ async function translateBatch(
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       logInfo(
-        `Translating batch ${batchNum} (attempt ${attempt}/${maxRetries})...`,
+        `Translating batch ${batchNum} with ${
+          modelName.includes('sonnet') ? 'Sonnet 4.5' : 'Haiku 4.5'
+        } (attempt ${attempt}/${maxRetries})...`,
       );
 
-      const response = await callClaudeAPI(apiKey, systemPrompt, userContent);
+      const response = await callClaudeAPI(
+        apiKey,
+        systemPrompt,
+        userContent,
+        modelName,
+      );
 
       const translations = response
         .split('---SUBTITLE---')
@@ -435,10 +364,6 @@ async function translateBatch(
   return texts;
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 // ============================================================================
 // TRANSLATION ORCHESTRATION
 // ============================================================================
@@ -465,24 +390,44 @@ async function translateFile(apiKey, filePath, context = 'movie') {
   );
   logInfo(`Target language: ${CONFIG.targetLanguageName}`);
 
-  // Calculate batches
-  const totalBatches = Math.ceil(subtitles.length / CONFIG.batchSize);
-  logInfo(`Processing ${totalBatches} batches (size: ${CONFIG.batchSize})`);
+  // Calculate initial batch size (will be dynamic in AUTO mode)
+  const initialBatchSize =
+    CONFIG.mode === 'auto'
+      ? CONFIG.modes.auto.batchSizeSimple // Start with optimistic size
+      : CONFIG.modes[CONFIG.mode].batchSize;
+
+  const totalBatches = Math.ceil(subtitles.length / initialBatchSize);
+  logInfo(
+    `Estimated ~${totalBatches} batches (mode: ${CONFIG.mode.toUpperCase()})`,
+  );
 
   // Translate batches
   const allTranslations = [];
   let successCount = 0;
   let failCount = 0;
+  let currentBatchNum = 0;
 
-  for (let i = 0; i < subtitles.length; i += CONFIG.batchSize) {
-    const batchNum = Math.floor(i / CONFIG.batchSize) + 1;
-    const batch = subtitles.slice(i, i + CONFIG.batchSize);
+  for (let i = 0; i < subtitles.length; ) {
+    currentBatchNum++;
+
+    // Determine batch size dynamically for AUTO mode
+    let currentBatchSize = initialBatchSize;
+    if (CONFIG.mode === 'auto') {
+      // Peek ahead to analyze this batch
+      const peekBatch = subtitles
+        .slice(i, i + initialBatchSize)
+        .map(s => s.text);
+      const analysis = analyzeComplexity(peekBatch, CONFIG.modes.auto);
+      currentBatchSize = analysis.batchSize;
+    }
+
+    const batch = subtitles.slice(i, i + currentBatchSize);
     const texts = batch.map(s => s.text);
 
-    const progress = `[${batchNum}/${totalBatches}]`;
+    const progress = `[${currentBatchNum}/${totalBatches}]`;
     log(
-      `\n${progress} Batch ${batchNum}: subtitles ${i + 1}-${Math.min(
-        i + CONFIG.batchSize,
+      `\n${progress} Batch ${currentBatchNum}: subtitles ${i + 1}-${Math.min(
+        i + currentBatchSize,
         subtitles.length,
       )}`,
       'bright',
@@ -494,7 +439,7 @@ async function translateFile(apiKey, filePath, context = 'movie') {
         texts,
         sourceLang.code,
         context,
-        batchNum,
+        currentBatchNum,
       );
 
       allTranslations.push(...translations);
@@ -510,13 +455,21 @@ async function translateFile(apiKey, filePath, context = 'movie') {
       );
 
       // Delay between batches
-      if (i + CONFIG.batchSize < subtitles.length) {
-        await sleep(CONFIG.delayBetweenBatches);
+      const delay =
+        CONFIG.mode === 'auto'
+          ? CONFIG.modes.auto.delayBetweenBatches
+          : CONFIG.modes[CONFIG.mode].delayBetweenBatches;
+
+      if (i + currentBatchSize < subtitles.length) {
+        await sleep(delay);
       }
+
+      i += currentBatchSize;
     } catch (err) {
-      logError(`Failed to translate batch ${batchNum}: ${err.message}`);
+      logError(`Failed to translate batch ${currentBatchNum}: ${err.message}`);
       allTranslations.push(...texts);
       failCount++;
+      i += currentBatchSize;
     }
   }
 
@@ -528,8 +481,8 @@ async function translateFile(apiKey, filePath, context = 'movie') {
   logSuccess('Translation complete!');
   logInfo(`Saved to: ${outputPath}`);
   logInfo(
-    `Success rate: ${successCount}/${totalBatches} batches (${Math.round(
-      (successCount / totalBatches) * 100,
+    `Success rate: ${successCount}/${currentBatchNum} batches (${Math.round(
+      (successCount / currentBatchNum) * 100,
     )}%)`,
   );
   log('='.repeat(60), 'cyan');
@@ -641,9 +594,6 @@ async function main() {
 
   log('╔══════════════════════════════════════════════════════════╗', 'cyan');
   log('║   🎬 SRT Professional Translator - Node.js Edition   ║', 'cyan');
-  log(`║   Model: ${CONFIG.modelName.padEnd(45)} ║`, 'cyan');
-  log(`║   Target: ${CONFIG.targetLanguageName.padEnd(43)} ║`, 'cyan');
-  log('║   ✨ Auto Detection | Smart Batching | Quality Focus ║', 'cyan');
   log('╚══════════════════════════════════════════════════════════╝', 'cyan');
 
   // Load API key
@@ -671,6 +621,46 @@ async function main() {
 
   const rl = createInterface();
 
+  // Select translation mode
+  log('\n⚙️  Translation Mode:', 'blue');
+  log('  1. Claude Sonnet 4.5', 'yellow');
+  log('     • Always uses best quality model');
+  log('     • Higher cost per subtitle');
+  log('     • Batch size: 15 subtitles');
+  log('');
+  log('  2. Claude Haiku 4.5', 'yellow');
+  log('     • Always uses optimized model');
+  log('     • Much lower cost');
+  log('     • Batch size: 50 subtitles');
+  log('');
+  log('  3. ✅ AUTO - Intelligent Selection (RECOMMENDED - Default)', 'yellow');
+  log('     • Analyzes each batch complexity');
+  log('     • Simple content → Haiku (80% cheaper)');
+  log('     • Complex content → Sonnet (best quality)');
+  log('     • Optimal balance of cost and quality');
+
+  const modeChoice =
+    (await question(rl, '\nChoice [1-3, default: 3]: ')) || '3';
+  const modeMap = {
+    1: 'standard',
+    2: 'optimized',
+    3: 'auto',
+  };
+  CONFIG.mode = modeMap[modeChoice] || 'auto';
+
+  const currentMode = CONFIG.modes[CONFIG.mode];
+
+  log('\n' + '='.repeat(60), 'green');
+  logSuccess(`Selected: ${currentMode.description}`);
+  if (CONFIG.mode === 'auto') {
+    logInfo('Will analyze each batch and choose optimal model');
+  } else {
+    logInfo(`Model: ${currentMode.modelName}`);
+    logInfo(`Batch size: ${currentMode.batchSize}`);
+  }
+  logInfo(`Target language: ${CONFIG.targetLanguageName}`);
+  log('='.repeat(60), 'green');
+
   // Select folder
   log('\n📂 Path to folder with SRT files:', 'blue');
   logInfo('  (Press Enter for current directory)');
@@ -686,12 +676,23 @@ async function main() {
 
   // Content type
   log('\n🎭 Content type:', 'blue');
-  log('  1. Movie (default)');
-  log('  2. TV Series');
-  log('  3. Documentary');
-  log('  4. Animation');
-  log('  5. Comedy');
-  log('  6. Action');
+  log('  1. Movie (default)', 'yellow');
+  log('     • Cinematic, dramatic translation style');
+  log('');
+  log('  2. TV Series', 'yellow');
+  log('     • Natural dialogue flow');
+  log('');
+  log('  3. Documentary', 'yellow');
+  log('     • Formal and accurate style');
+  log('');
+  log('  4. Animation', 'yellow');
+  log('     • Appropriate for children/teens');
+  log('');
+  log('  5. Comedy', 'yellow');
+  log('     • Preserves humor and wordplay');
+  log('');
+  log('  6. Action', 'yellow');
+  log('     • Dynamic and energetic style');
 
   const choice = (await question(rl, '\nChoice [1-6, default: 1]: ')) || '1';
   const contextMap = {
@@ -709,7 +710,6 @@ async function main() {
   // Start translation
   log('\n' + '='.repeat(60), 'green');
   log('🚀 Starting translation...', 'green');
-  logInfo(`Batch size: ${CONFIG.batchSize} (optimized for quality)`);
   log('='.repeat(60), 'green');
 
   const startTime = Date.now();
