@@ -1,0 +1,186 @@
+╔══════════════════════════════════════════════════════════╗
+║         🎬 SRT TRANSLATOR - 60 SECOND SETUP           ║
+╚══════════════════════════════════════════════════════════╝
+
+📋 CHECKLIST
+────────────────────────────────────────────────────────────
+
+□ Node.js installed (v18+)
+□ API key from Anthropic
+□ SRT files ready
+□ 5 minutes of time
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: INSTALL NODE.JS (if not installed)
+────────────────────────────────────────────────────────────
+
+Windows/Mac: Download from https://nodejs.org
+  → Get version 18 or higher
+
+Linux:
+  sudo apt install nodejs npm    # Ubuntu/Debian
+  sudo yum install nodejs npm    # CentOS/RHEL
+
+Verify:
+  node --version    # Should show v18.x.x or higher
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 2: GET API KEY
+────────────────────────────────────────────────────────────
+
+1. Open browser → https://console.anthropic.com
+2. Sign up or log in
+3. Click "API Keys"
+4. Click "Create Key"
+5. Copy the key (starts with sk-ant-api03-...)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 3: CREATE CONFIG FILE
+────────────────────────────────────────────────────────────
+
+Create a file named: config.json
+
+Paste this (replace YOUR-KEY with your actual key):
+
+{
+  "ANTHROPIC_API_KEY": "sk-ant-api03-YOUR-KEY-HERE"
+}
+
+Save it in the same folder as translator.js
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 4: RUN THE TRANSLATOR
+────────────────────────────────────────────────────────────
+
+Open terminal/command prompt:
+
+  cd path\to\your\subtitles\folder
+  node translator.js
+
+That's it! Follow the prompts:
+  1. Folder path (or Enter for current)
+  2. Content type (1-6)
+  3. Wait for magic ✨
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FOLDER STRUCTURE EXAMPLE
+────────────────────────────────────────────────────────────
+
+Before:
+  my-movies/
+  ├── translator.js
+  ├── config.json
+  └── movie.srt
+
+After:
+  my-movies/
+  ├── translator.js
+  ├── config.json
+  ├── movie.srt
+  └── movie.HEBREW.srt    ← NEW! ✨
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MULTIPLE FILES
+────────────────────────────────────────────────────────────
+
+Put all .srt files in one folder:
+
+  movies/
+  ├── translator.js
+  ├── config.json
+  ├── movie1.srt
+  ├── movie2.srt
+  └── movie3.srt
+
+Run: node translator.js
+Result: All 3 movies translated automatically!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TROUBLESHOOTING
+────────────────────────────────────────────────────────────
+
+❌ "Cannot find module"
+   → Make sure you're in the right folder
+   → Run: cd path\to\translator\folder
+
+❌ "API Key not found"
+   → Check config.json exists
+   → Check API key is correct
+   → No extra spaces or quotes
+
+❌ "Could not read file"
+   → File might be corrupted
+   → Try opening in text editor first
+   → Check file encoding (should be UTF-8)
+
+❌ Translation quality bad
+   → It's already using SMALL batches (15)
+   → Edit translator.js → batchSize: 10 (even smaller)
+   → Select correct content type
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SETTINGS (OPTIONAL)
+────────────────────────────────────────────────────────────
+
+Open translator.js and edit CONFIG section:
+
+// Change target language
+targetLanguage: 'es',        // Spanish
+targetLanguageName: 'Spanish',
+
+// Change batch size (smaller = better quality)
+batchSize: 10,               // Very high quality
+
+// Change model
+modelName: 'claude-opus-4-20250514',  // More powerful
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+COST ESTIMATE
+────────────────────────────────────────────────────────────
+
+Average movie (1,500 subtitles):
+  Time: ~5-10 minutes
+  Cost: ~$0.35 per movie
+
+Very affordable! 💰
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TIPS & TRICKS
+────────────────────────────────────────────────────────────
+
+✅ Always review the first translation
+✅ Select correct content type for better results
+✅ Keep config.json secret (don't share!)
+✅ Monitor API usage in Anthropic console
+✅ Backup original files before translating
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NEED HELP?
+────────────────────────────────────────────────────────────
+
+Check:
+1. Node.js version: node --version
+2. API key in config.json
+3. Internet connection
+4. Terminal error messages
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎉 READY TO START!
+
+Just run:  node translator.js
+
+Enjoy your translations! 🍿
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
