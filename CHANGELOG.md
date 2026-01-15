@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Claude SRT Subtitle Translator will be documented in this file.
+All notable changes to Claude-SRT-Subtitle-Translator will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -167,12 +167,12 @@ await translateFolder(apiKey, folder, 'movie');
 ## Support
 
 - 📖 [Documentation](README.md)
-- 🐛 [Report Bug](https://github.com/yourusername/claude-srt-translator/issues)
-- 💡 [Request Feature](https://github.com/yourusername/claude-srt-translator/issues)
-- 💬 [Discussions](https://github.com/yourusername/claude-srt-translator/discussions)
+- 🐛 [Report Bug](https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/issues)
+- 💡 [Request Feature](https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/issues)
+- 💬 [Discussions](https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/discussions)
 
 ---
 
-[Unreleased]: https://github.com/yourusername/claude-srt-translator/compare/v2.0.0...HEAD
-[2.0.0]: https://github.com/yourusername/claude-srt-translator/compare/v1.0.0...v2.0.0
-[1.0.0]: https://github.com/yourusername/claude-srt-translator/releases/tag/v1.0.0
+[Unreleased]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/2.0.0
+[1.0.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/1.0.0
