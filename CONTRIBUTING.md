@@ -24,7 +24,7 @@ The pictures in `docs/screenshots/` show the page in English only, translating i
 
 - OpenAI-compatible: one line in `src/providers/registry.js`.
 - Anything else: a function in `src/providers/llm.js` (chat) or `src/providers/mt.js` (lines in, lines out), plus its registry entry. If its model list is not at the usual `/models` address, teach `fetchList` in `src/models.js`.
-- Optional: where to get a key (`KEY_URLS` in the registry), its name in the public price list (`VENDOR` in `src/models.js`), a line in `.env.example`.
+- Optional: where to get a key (`KEY_URLS` in the registry), its name in the public lists (`MODELS_DEV` for models.dev and, for a first-party provider, `VENDOR` for OpenRouter, both in `src/models.js`), a line in `.env.example`.
 - If its label has a note in brackets the page does not translate yet, such as "(free tier)", add it to `LABEL_NOTES` in `web/index.html` and its text to `web/i18n.js`.
 - Add it to the engine lists in the README and update the count of LLM services at the top of the README and in `package.json`.
 

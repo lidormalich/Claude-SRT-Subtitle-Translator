@@ -339,8 +339,8 @@ async function chooseModel(opts, settings, env, prompter, always) {
   if ((def.needsUrl && !url) || (def.env && !def.keyOptional && !def.free && !hasKey)) return; // reported when the engine is built
 
   console.log(dim(`\nGetting the model list from ${def.label}…`));
-  const {models, live, error} = await listModels(id, {env, apiKey: opts['api-key'], url, pricing: settings.pricing});
-  if (!live && error) console.log(yellow(`  The live list is not available (${error.slice(0, 120)}); showing the built-in one.`));
+  const {models, live, error, source} = await listModels(id, {env, apiKey: opts['api-key'], url, pricing: settings.pricing});
+  if (!live && error) console.log(yellow(`  The live list is not available (${error.slice(0, 120)}); showing ${source === 'public' ? `${def.label.replace(/ \(.*\)$/, '')}'s models from the public list at models.dev` : 'the built-in one'}.`));
   if (!models.length) {
     const typed = await prompter.ask('Model name: ');
     if (typed) opts.model = typed;
@@ -373,11 +373,12 @@ async function printModels(opts, settings, env) {
   if (!id) throw new UsageError('Unknown provider. See --list-providers.');
   const def = PROVIDERS[id];
   if (def.kind === 'mt') { console.log(`${def.label} is a translation engine: it has no models to choose from.`); return 0; }
-  const {models, live, error, needsKey} = await listModels(id, {env, apiKey: opts['api-key'], url: opts.url || settings.url, pricing: settings.pricing});
-  console.log(`\n${bold(def.label)}${live ? '' : yellow(needsKey ? '  (built-in list: add a key to see every model)' : `  (built-in list; the live one is not available: ${String(error).slice(0, 120)})`)}`);
+  const {models, live, error, needsKey, source} = await listModels(id, {env, apiKey: opts['api-key'], url: opts.url || settings.url, pricing: settings.pricing});
+  const which = source === 'public' ? 'public list from models.dev' : 'built-in list';
+  console.log(`\n${bold(def.label)}${live ? '' : yellow(needsKey ? `  (${which}: add a key to see the models your account can use)` : `  (${which}; the live one is not available: ${String(error).slice(0, 120)})`)}`);
   if (!models.length) { console.log(dim('  No models known. Pass the name with -m.')); return 1; }
   printModelRows(models, models.length);
-  console.log(dim('\nPrices are USD per million tokens. Those marked ~ come from the public OpenRouter list and are estimates: your provider may bill differently.'));
+  console.log(dim('\nPrices are USD per million tokens. Those marked ~ come from public price lists (models.dev, OpenRouter) and are estimates: your provider may bill differently.'));
   if (needsKey) console.log(yellow(`\n${keyHelp(id)}`));
   return 0;
 }

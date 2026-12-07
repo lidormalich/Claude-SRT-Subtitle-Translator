@@ -173,7 +173,7 @@ Model [1] (a number, or text to search):
 
 It then offers to remember the choice for that provider (saved under `"models"` in `config.json`). `--choose-model` asks again, `--list-models -p <provider>` only prints the list, and `-m <name>` skips the question. The web page fills its model box the same way.
 
-The live list needs the provider's key, because that is how a provider says which models your account can use. Without a key you see a short built-in list and a reminder to add one. OpenRouter's list is public and needs no key.
+The live list needs the provider's key, because that is how a provider says which models your account can use. OpenRouter's list is public and needs no key. Without a key, or when a provider does not list its models (Perplexity, for one), you see that provider's current models from [models.dev](https://models.dev), a public list of every provider's models and prices, and a reminder to add a key. A short built-in list is the last resort, when neither can be read.
 
 ## What makes the LLM translation good
 
@@ -221,15 +221,16 @@ A line longer than 42 characters is re-wrapped into two balanced lines (`--max-l
 srt-translate season1/ --to he -p anthropic --dry-run    # counts and estimated cost; sends no subtitle text
 ```
 
-Token use and cost are printed after every file. Prices are looked up automatically, in USD per million tokens, from OpenRouter's public model list. It needs no key and is fetched again once a day, so new models and new prices show up without updating the tool:
+Token use and cost are printed after every file. Prices are looked up automatically, in USD per million tokens, from two public lists that need no key: [models.dev](https://models.dev) and OpenRouter's model list. Both are fetched again once a day, so new models and new prices show up without updating the tool:
 
+- **Every provider in models.dev** (Claude, OpenAI, Gemini, DeepSeek, Mistral, Grok, Qwen, Groq, Cerebras, Together, Fireworks, and most others): that provider's own price for that model. A price of 0 there is not taken as free, since models.dev also writes 0 for prices it does not know yet.
+- **Otherwise, first-party providers:** OpenRouter's price for the model. For open models it is the cheapest host OpenRouter uses, which may not be the provider's own price.
 - **OpenRouter:** its own list is what it bills, so its prices are exact.
-- **Claude and other first-party providers (OpenAI, Gemini, DeepSeek, Mistral, Grok, ...):** the same list. These are shown with a `~` because they are estimates: OpenRouter's figure is usually the provider's list price, but a provider can bill differently (DeepSeek, for one, charges more at peak hours). Claude prices that match the tool's built-in table have no `~`.
-- **Without the list** (offline, or `SRT_TRANSLATE_OFFLINE=1` with nothing saved yet): Claude prices come from the built-in table; others show as unknown.
-- **Free engines and models whose name ends in `:free`:** free.
-- **Other gateways (Groq, Cerebras, Together, ...):** they set their own rates, so cost shows as unknown rather than a guess.
+- **Without the lists** (offline, or `SRT_TRANSLATE_OFFLINE=1` with nothing saved yet): Claude prices come from the built-in table; others show as unknown.
+- **Free engines and models whose name ends in `:free` or `-free`:** free.
+- **Not in either list** (Yandex, Baidu, GitHub Models, AtlasCloud, Azure OpenAI deployments), or listed only at 0 (Nvidia): unknown rather than a guess.
 
-To override any of them, add the real price under `"pricing"` in `config.json`. Set `SRT_TRANSLATE_OFFLINE=1` to never fetch the list. The token counts are always the provider's own numbers; your provider's dashboard is the final word on what you were billed. On Claude the shared instructions are cached between requests, and reasoning effort defaults to `low`, which is plenty for translation; `--effort medium` or `high` asks for more on the models that support it (Claude, OpenAI-compatible reasoning models, Gemini). `--temperature` is sent only when you set it, and never to Claude, whose current models reject it.
+Prices from the lists are shown with a `~` because they are estimates: a provider can bill differently (DeepSeek, for one, charges more at peak hours). Claude prices that match the tool's built-in table have no `~`. To override any of them, add the real price under `"pricing"` in `config.json`. Set `SRT_TRANSLATE_OFFLINE=1` to never fetch the lists. The token counts are always the provider's own numbers; your provider's dashboard is the final word on what you were billed. On Claude the shared instructions are cached between requests, and reasoning effort defaults to `low`, which is plenty for translation; `--effort medium` or `high` asks for more on the models that support it (Claude, OpenAI-compatible reasoning models, Gemini). `--temperature` is sent only when you set it, and never to Claude, whose current models reject it.
 
 Each batch is saved as soon as it comes back. After Ctrl-C, a rate limit, or a crash, run the same command again and it continues where it stopped, paying only for what is still missing. The saved work is kept in `%LOCALAPPDATA%\srt-translate` on Windows and `~/.cache/srt-translate` elsewhere (`SRT_TRANSLATE_CACHE` moves it, `--no-cache` skips it). Files whose output already exists, or that are already in the target language, are skipped unless you pass `--force`.
 
@@ -290,7 +291,7 @@ The browser page takes `provider`, `models`, `to`, `from`, `genre`, `pricing` an
 
 Language names work as well as codes (`--to hebrew`, `--to iw`). Exit codes: 0 done, 1 some lines or files failed, 2 wrong usage, 130 cancelled.
 
-Environment variables besides the keys: `SRT_TRANSLATE_OFFLINE=1` never fetches the public price list, `SRT_TRANSLATE_CACHE` moves the saved work, `SRT_TRANSLATE_INTERACTIVE=1` asks the questions even without a terminal (answers can be piped in), and `NO_COLOR` turns off colours.
+Environment variables besides the keys: `SRT_TRANSLATE_OFFLINE=1` never fetches the public model and price lists, `SRT_TRANSLATE_CACHE` moves the saved work, `SRT_TRANSLATE_INTERACTIVE=1` asks the questions even without a terminal (answers can be piped in), and `NO_COLOR` turns off colours.
 
 ## Use as a library
 
@@ -331,7 +332,7 @@ The tests cover the parsers, encodings, validation, the pipeline against misbeha
 |---|---|
 | `gtx` and `edge` translating to Hebrew, Russian and Arabic | Real translations through Claude, OpenAI, Gemini or any other keyed provider: they are tested against a fake server only |
 | SRT, VTT, ASS and LRC round trips, bilingual output, conversion, `validate --fix`, Windows-1255 input | The page opening your browser by itself: checked with `--no-open` only |
-| OpenRouter's public model and price list | |
+| OpenRouter's public model and price list, and models.dev's: lists and prices for Groq, Cerebras, Together, DeepSeek, Perplexity and Claude with no key | |
 | The browser page in Edge: every step, a wrong key flagged on the model step, a real run that saved two episodes, light and dark mode, phone width | The page at phone width in Hebrew and Arabic |
 | Every step of the page in all six page languages: no errors and no missing texts | |
 | Every provider's endpoint answers and rejects an invalid key, except `github`, whose reply to an invalid key was not conclusive | The keyed machine-translation services (DeepL, Google Cloud, Azure) |

@@ -550,6 +550,7 @@ const money = v => (v === null || v === undefined ? '' : v === 0 ? T('common.fre
 function renderModel(box) {
   const p = prov();
   const label = provLabel(p.label);
+  const name = p.label.replace(/ \(.*\)$/, '');
   const status = el('span', {class: 'small', role: 'status'});
   const search = el('input', {type: 'search', dir: 'auto', placeholder: T('model.search'), 'aria-label': T('model.search'), value: S.filter, oninput: e => { S.filter = e.target.value; drawList(); }});
   const rows = el('div', {class: 'models', role: 'radiogroup', 'aria-label': T('model.listAria', {label})});
@@ -600,7 +601,9 @@ function renderModel(box) {
         el('b', {text: T('model.rejected', {label})}), ' ', T('model.wouldFail'), ' ',
         STEPS[keyStep].applies() ? el('button', {type: 'button', class: 'link', onclick: () => go(keyStep)}, T('model.checkKey')) : TE('model.checkKeyEnv', {file: el('code', {text: '.env'})}),
         el('div', {class: 'small', style: 'margin-top:4px', text: String(r.error).slice(0, 160)}))
-        : !r.live ? el('div', {class: 'note warn', text: r.needsKey ? T('model.builtIn') : T('model.notLive', {error: String(r.error || '').slice(0, 140)})}) : null,
+        : !r.live ? el('div', {class: 'note warn', text: r.source === 'public'
+          ? (r.needsKey ? T('model.publicList', {label: name}) : T('model.notLivePublic', {label: name, error: String(r.error || '').slice(0, 140)}))
+          : (r.needsKey ? T('model.builtIn') : T('model.notLive', {error: String(r.error || '').slice(0, 140)}))}) : null,
       el('p', {class: 'hint', text: T('model.priceNote')}));
   }
 }

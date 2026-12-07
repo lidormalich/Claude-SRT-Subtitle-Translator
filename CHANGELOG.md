@@ -5,6 +5,21 @@ All notable changes to Claude-SRT-Subtitle-Translator will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.0] - 2026-12-07
+
+### Added
+
+- Models and prices for every provider from [models.dev](https://models.dev), a public list that needs no key and is read once a day. Gateways that showed "price unknown" (Groq, Cerebras, Together, Fireworks, SiliconFlow, OpenCode) now have their own prices. Nvidia's models stay unknown: models.dev lists them at 0
+- Without a key, or when a provider does not list its models (Perplexity), the model step shows that provider's current models from models.dev instead of a short built-in list. The page and the terminal say where the list comes from
+- Lists that give only model ids get readable names and release dates from models.dev, so the newest come first
+
+### Changed
+
+- A provider's own price in models.dev comes before OpenRouter's. For open models OpenRouter shows its cheapest host, not the provider's price: for DeepSeek's flash model, for example, models.dev lists DeepSeek's $0.15 / $0.60 per million tokens, where OpenRouter shows $0.05 / $0.48
+- A price of 0 in models.dev is not shown as free, since it also stands for prices not known yet. Models whose name ends in `-free`, like those ending in `:free`, are free
+
+---
+
 ## [4.2.0] - 2026-12-07
 
 ### Added
@@ -239,6 +254,7 @@ await translateFolder(apiKey, folder, 'movie');
 
 ---
 
+[4.3.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.3.0
 [4.2.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.2.0
 [4.1.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.1.0
 [4.0.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.0.0

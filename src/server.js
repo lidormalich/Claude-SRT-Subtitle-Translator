@@ -229,7 +229,7 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
       if (url.pathname === '/api/models') {
         const out = await listModels(body.provider, {env, apiKey: body.apiKey || undefined, url: body.url || undefined, pricing: settings.pricing});
         return json(res, 200, {
-          live: out.live, error: out.error, needsKey: out.needsKey,
+          live: out.live, error: out.error, needsKey: out.needsKey, source: out.source,
           models: out.models.map(x => ({id: x.id, name: x.name, price: x.price, approx: x.approx, priceText: formatPrice(x.price, x.approx), isDefault: x.isDefault})),
         });
       }
