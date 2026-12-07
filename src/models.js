@@ -89,10 +89,13 @@ function findPrice(catalog, providerId, model, custom) {
   return near || (newest ? newest.price : null);
 }
 
-/** True when the price comes from the public list, not from config.json, the built-in table or a free engine: treat it as an estimate. */
+/**
+ * True when the price comes from OpenRouter's public list for another provider, not from config.json, the built-in table
+ * or a free engine: treat it as an estimate. For OpenRouter itself that list is what it bills, so it is exact.
+ */
 function isEstimate(providerId, model, custom) {
   const def = PROVIDERS[providerId] || {};
-  return !((custom && custom[model]) || PRICES[model] || def.free || /:free$/.test(String(model)));
+  return !(providerId === 'openrouter' || (custom && custom[model]) || PRICES[model] || def.free || /:free$/.test(String(model)));
 }
 
 function modelsUrl(def, url) {

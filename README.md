@@ -67,6 +67,11 @@ The browser page adds what a terminal cannot: engine cards with their key status
 
 On the page you can also drop files instead of choosing a folder; the translations are then downloaded rather than saved next to the originals.
 
+The page is in English, Hebrew, Russian, Arabic, Spanish or French. It opens in your browser's language; the 🌐 menu at the top switches and remembers the choice. Hebrew and Arabic are laid out right to left. The terminal steps are in English.
+
+<img src="docs/screenshots/hebrew.png" width="49%" alt="The first step of the page in Hebrew, laid out right to left, with the language menu at the top">
+
+
 The page runs on your own computer (`http://localhost:3210`, or the next free port): keep the terminal window open while you use it, and press Ctrl+C there to stop. It answers only its own page, so other websites cannot reach it, because it can read your subtitle folders and use the API keys on your machine. Keys typed on the page can be remembered in that browser; keys in `.env` work for both.
 
 `srt-translate ui` opens the page directly and `srt-translate cli` goes straight to the terminal steps. With `ui`, add `--no-open` to start the page without opening a browser, and `--port <n>` to choose the port. `-y` or a script run with no terminal never asks anything.
@@ -243,7 +248,7 @@ console.log(result.written, result.reports);
 ## Development
 
 ```bash
-npm test     # 40 tests, no network
+npm test     # 43 tests, no network
 ```
 
 The tests cover the parsers, encodings, validation, the pipeline against misbehaving fake models, price lookup, series notes, the browser-or-terminal question, and the real command line and browser page's server run end to end against a fake provider on localhost.
@@ -260,7 +265,7 @@ The tests cover the parsers, encodings, validation, the pipeline against misbeha
 
 If a provider rejects a request, the run stops with the provider's own message; please open an issue with it.
 
-Layout: `src/formats.js` (parse/write), `src/encoding.js`, `src/providers/` (registry and engines), `src/pipeline.js` (batching, context, retries, fallback), `src/validate.js`, `src/translate.js` (files), `src/models.js` (live model lists and prices), `src/series.js` (series notes), `src/cli.js`, `src/server.js` + `web/`.
+Layout: `src/formats.js` (parse/write), `src/encoding.js`, `src/providers/` (registry and engines), `src/pipeline.js` (batching, context, retries, fallback), `src/validate.js`, `src/translate.js` (files), `src/models.js` (live model lists and prices), `src/series.js` (series notes), `src/cli.js`, `src/server.js` + `web/` (the page, and `web/i18n.js` with its texts in every page language; `test/i18n.test.js` checks that each language has every text with the same placeholders).
 
 To add an OpenAI-compatible provider, add one line to `src/providers/registry.js`.
 

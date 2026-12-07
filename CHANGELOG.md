@@ -7,13 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Planned
+---
 
-- Unit tests for core functions
-- Support for ASS and VTT subtitle formats
-- GUI version using Electron
-- Web-based version
-- Custom translation glossaries
+## [4.1.0] - 2026-12-07
+
+### Added
+
+- Browser page in six languages: English, Hebrew, Russian, Arabic, Spanish and French. It opens in the browser's language; the 🌐 menu at the top switches and remembers the choice
+- Hebrew and Arabic pages are laid out right to left. File names, paths, model names and code keep their own order inside them
+- Language names on the page come from the browser, in the page's language
+
+### Fixed
+
+- Browser page: the save button for dropped files was unreadable (grey text on blue). It now says "Save the translation" and where the file goes
+- Browser page: the preview showed only the first 30 lines (about 8 subtitles), so a finished file looked cut short. It now shows the whole translation
+- Browser page: translations saved next to the originals now say so clearly, with a "Save a copy" button
+- OpenRouter prices were marked "~" as estimates. They come from OpenRouter's own list, so they are what it bills
 
 ---
 
