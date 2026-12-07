@@ -1,7 +1,8 @@
 'use strict';
 
-// USD per million tokens [input, output]. Only prices we are sure of are listed;
-// add your own under "pricing" in config.json: {"model-id": [input, output]}.
+// USD per million tokens [input, output]. Only prices we are sure of are listed. The public price list
+// (src/models.js) wins over this table: it is for when that list cannot be read, and for library callers
+// that pass no prices. Add your own under "pricing" in config.json: {"model-id": [input, output]}.
 const PRICES = {
   'claude-fable-5-2': [8, 40],
   'claude-opus-5-5': [4, 20],

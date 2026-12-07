@@ -1,6 +1,6 @@
 {
   "name": "srt-translator",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "Translate SRT/VTT/ASS/LRC subtitles with Claude, ChatGPT, Gemini, 26 other LLM services, machine translation, or free engines",
   "main": "src/index.js",
   "bin": {

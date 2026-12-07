@@ -221,11 +221,11 @@ A line longer than 42 characters is re-wrapped into two balanced lines (`--max-l
 srt-translate season1/ --to he -p anthropic --dry-run    # counts and estimated cost; sends no subtitle text
 ```
 
-Token use and cost are printed after every file. Prices are looked up automatically, in USD per million tokens:
+Token use and cost are printed after every file. Prices are looked up automatically, in USD per million tokens, from OpenRouter's public model list. It needs no key and is fetched again once a day, so new models and new prices show up without updating the tool:
 
-- **Claude:** built in.
-- **OpenRouter:** its own public price list, which is what it bills.
-- **Other first-party providers (OpenAI, Gemini, DeepSeek, Mistral, Grok, ...):** taken from the same OpenRouter list, refreshed once a day, no key needed. These are shown with a `~` because they are estimates: OpenRouter's figure is usually the provider's list price, but a provider can bill differently (DeepSeek, for one, charges more at peak hours).
+- **OpenRouter:** its own list is what it bills, so its prices are exact.
+- **Claude and other first-party providers (OpenAI, Gemini, DeepSeek, Mistral, Grok, ...):** the same list. These are shown with a `~` because they are estimates: OpenRouter's figure is usually the provider's list price, but a provider can bill differently (DeepSeek, for one, charges more at peak hours). Claude prices that match the tool's built-in table have no `~`.
+- **Without the list** (offline, or `SRT_TRANSLATE_OFFLINE=1` with nothing saved yet): Claude prices come from the built-in table; others show as unknown.
 - **Free engines and models whose name ends in `:free`:** free.
 - **Other gateways (Groq, Cerebras, Together, ...):** they set their own rates, so cost shows as unknown rather than a guess.
 

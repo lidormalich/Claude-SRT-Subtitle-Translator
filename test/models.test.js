@@ -6,7 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const {findPrice, isEstimate, modelsUrl, formatPrice} = require('../src/models');
+const {findPrice, priceInfo, modelsUrl, formatPrice} = require('../src/models');
+const {PRICES} = require('../src/cost');
 const {NOTES_FILE, findNotes, notesPath, loadNotes, saveNotes, countNotes} = require('../src/series');
 
 const catalog = {
@@ -28,10 +29,24 @@ test('price lookup: first-party providers match the public list, gateways stay u
   assert.strictEqual(formatPrice(null), 'price unknown');
   assert.strictEqual(formatPrice([0, 0]), 'free');
   // The public list is OpenRouter's own price list: exact there, an estimate for other providers.
-  assert.strictEqual(isEstimate('openrouter', 'openai/gpt-x'), false);
-  assert.strictEqual(isEstimate('openai', 'gpt-x'), true);
-  assert.strictEqual(isEstimate('openai', 'gpt-x', {'gpt-x': [9, 9]}), false, 'config.json pricing is exact');
-  assert.strictEqual(isEstimate('gtx', 'whatever'), false, 'free engine');
+  assert.strictEqual(priceInfo(catalog, 'openrouter', 'openai/gpt-x').approx, false);
+  assert.strictEqual(priceInfo(catalog, 'openai', 'gpt-x').approx, true);
+  assert.strictEqual(priceInfo(catalog, 'openai', 'gpt-x', {'gpt-x': [9, 9]}).approx, false, 'config.json pricing is exact');
+  assert.deepStrictEqual(priceInfo(catalog, 'gtx', 'whatever'), {price: [0, 0], approx: false}, 'free engine');
+});
+
+test('price lookup: the live list beats the built-in table, which is kept for when the list cannot be read', () => {
+  const [model, table] = Object.entries(PRICES)[0];
+  const raised = [table[0] * 2, table[1] * 2];
+  const same = {[`anthropic/${model}`]: {price: table}};
+  const changed = {[`anthropic/${model}`]: {price: raised}, 'anthropic/claude-next-9': {price: [7, 35]}};
+
+  assert.deepStrictEqual(priceInfo(same, 'anthropic', model), {price: table, approx: false}, 'list and table agree: exact');
+  assert.deepStrictEqual(priceInfo(changed, 'anthropic', model), {price: raised, approx: true}, 'a new price needs no update');
+  assert.deepStrictEqual(priceInfo(changed, 'anthropic', 'claude-next-9'), {price: [7, 35], approx: true}, 'a new model needs no update');
+  assert.deepStrictEqual(priceInfo({}, 'anthropic', model), {price: table, approx: false}, 'offline: the built-in table');
+  assert.deepStrictEqual(priceInfo(null, 'anthropic', model), {price: table, approx: false});
+  assert.deepStrictEqual(priceInfo(changed, 'anthropic', model, {[model]: [1, 1]}), {price: [1, 1], approx: false}, 'config.json still wins');
 });
 
 test('models endpoint is derived from the chat endpoint', () => {
