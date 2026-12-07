@@ -100,10 +100,6 @@ function notesFor(dir, choice, targets) {
   return {file, glossary: file && c.mode !== 'fresh' ? loadNotes(file, targets) : empty()};
 }
 
-const preview = file => {
-  try { return fs.readFileSync(file, 'utf8').split('\n').slice(0, 30).join('\n'); } catch { return ''; }
-};
-
 /**
  * Local web UI. Binds to 127.0.0.1 only: it can use the API keys on this machine and
  * read and write subtitle files, so it must not be reachable from the network.
@@ -112,6 +108,7 @@ const preview = file => {
 function serve({port = 3210, env, settings = {}, open = false, strictPort = false, configFile} = {}) {
   const jobs = new Map();
   const page = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'));
+  const texts = fs.readFileSync(path.join(__dirname, '..', 'web', 'i18n.js'));
   const remembered = {...(settings.models || {})};
   const json = (res, code, data) => {
     res.writeHead(code, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'});
@@ -131,6 +128,11 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
       if (req.method === 'GET' && url.pathname === '/') {
         res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY'});
         return res.end(page);
+      }
+      if (req.method === 'GET' && url.pathname === '/i18n.js') {
+        // The page's texts in every language it offers.
+        res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store'});
+        return res.end(texts);
       }
       if (req.method === 'GET' && url.pathname === '/api/meta') {
         return json(res, 200, {
@@ -153,11 +155,13 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
           },
         });
       }
-      const m = url.pathname.match(/^\/api\/job\/([\w-]+)(\/cancel)?$/);
-      if (m && req.method === 'GET') {
+      const m = url.pathname.match(/^\/api\/job\/([\w-]+)(\/cancel|\/output)?$/);
+      if (m && !m[2] && req.method === 'GET') {
         const job = jobs.get(m[1]);
         if (!job) return json(res, 404, {error: 'No such job'});
-        return json(res, 200, {status: job.status, engine: job.engine, approx: job.approx, notesSaved: job.notesSaved, onDisk: job.onDisk, files: job.files});
+        // Polled while the job runs: names only. The page asks for a translation's text with /output when it is shown or saved.
+        const files = job.files.map(f => ({...f, outputs: f.outputs.map(o => ({to: o.to, name: o.name}))}));
+        return json(res, 200, {status: job.status, engine: job.engine, approx: job.approx, notesSaved: job.notesSaved, onDisk: job.onDisk, files});
       }
       if (req.method !== 'POST') return json(res, 404, {error: 'Not found'});
       const body = JSON.parse((await readBody(req)).toString('utf8') || '{}');
@@ -165,6 +169,13 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
       if (m) {
         const job = jobs.get(m[1]);
         if (!job) return json(res, 404, {error: 'No such job'});
+        if (m[2] === '/output') {
+          // The whole translated file, for the preview and the Save button. Only files this job produced.
+          const f = job.files[Number(body.file)];
+          const out = f && (job.onDisk ? f.written : f.outputs)[Number(body.index)];
+          if (!out) return json(res, 404, {error: 'No such translation'});
+          return json(res, 200, {name: out.name, content: job.onDisk ? fs.readFileSync(out.path, 'utf8') : out.content});
+        }
         job.abort.abort(new Error('cancelled'));
         return json(res, 200, {ok: true});
       }
@@ -172,7 +183,7 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
         const out = await listModels(body.provider, {env, apiKey: body.apiKey || undefined, url: body.url || undefined, pricing: settings.pricing});
         return json(res, 200, {
           live: out.live, error: out.error, needsKey: out.needsKey,
-          models: out.models.map(x => ({id: x.id, name: x.name, price: x.price, priceText: formatPrice(x.price, x.approx), isDefault: x.isDefault})),
+          models: out.models.map(x => ({id: x.id, name: x.name, price: x.price, approx: x.approx, priceText: formatPrice(x.price, x.approx), isDefault: x.isDefault})),
         });
       }
       if (url.pathname === '/api/browse') return json(res, 200, browse(body.dir));
@@ -242,7 +253,7 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
                 const note = notes.get(path.dirname(inputs[i].path));
                 const out = await translateFile(inputs[i].path, {...common, ...hooks, glossary: note.glossary});
                 state.reports = out.reports;
-                state.written = out.written.map(w => ({path: w, name: path.basename(w), preview: preview(w)}));
+                state.written = out.written.map(w => ({path: w, name: path.basename(w)}));
                 if (note.file && saveNotes(note.file, note.glossary) && !job.notesSaved.includes(note.file)) job.notesSaved.push(note.file);
               } else {
                 const out = await translateContent({...common, ...hooks, buffer: Buffer.from(String(inputs[i].data || ''), 'base64'), filename: inputs[i].name, glossary: shareUploads.glossary});

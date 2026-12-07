@@ -161,7 +161,14 @@ test('web server: model list, translation job, and refusal of other origins', as
   await new Promise(r => setTimeout(r, 200));
   console.log = log;
   process.env.SRT_TRANSLATE_OFFLINE = '1';
-  const base = `http://localhost:${port}`;
+  try {
+    await serverFlow(`http://localhost:${port}`);
+  } finally {
+    setImmediate(() => process.emit('SIGINT')); // closes the server even when an assertion fails, so the run cannot hang
+  }
+});
+
+async function serverFlow(base) {
   const post = (p, body, headers = {}) => fetch(base + p, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body)});
 
   const meta = await (await fetch(base + '/api/meta')).json();
@@ -183,6 +190,8 @@ test('web server: model list, translation job, and refusal of other origins', as
   assert.strictEqual(job.status, 'done');
   assert.strictEqual(job.files[0].error, null);
   assert.strictEqual(job.files[0].outputs[0].name, 'Web.he.bilingual.ass');
-  assert.match(job.files[0].outputs[0].content, /שורה מתורגמת/);
-  setImmediate(() => process.emit('SIGINT'));
-});
+  assert.strictEqual(job.files[0].outputs[0].content, undefined, 'progress updates carry names only');
+  const out = await (await post(`/api/job/${id}/output`, {file: 0, index: 0})).json();
+  assert.strictEqual(out.name, 'Web.he.bilingual.ass');
+  assert.match(out.content, /שורה מתורגמת/);
+}

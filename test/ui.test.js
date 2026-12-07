@@ -167,7 +167,31 @@ async function pageFlow(base, {show, s1, cfg}) {
   assert.strictEqual(job.onDisk, true);
   assert.deepStrictEqual(job.files.map(f => f.error), [null, null]);
   assert.match(job.files[0].written[0].path, /Web\.S01E01\.he\.srt$/);
-  assert.match(job.files[0].written[0].preview, /שורה מתורגמת/);
+  // The whole translation is fetched on request (for the preview and Save), not cut to the first lines.
+  const whole = await post(`/api/job/${start.data.id}/output`, {file: 0, index: 0});
+  assert.strictEqual(whole.data.name, 'Web.S01E01.he.srt');
+  assert.strictEqual(whole.data.content, fs.readFileSync(path.join(s1, 'Web.S01E01.he.srt'), 'utf8'));
+  assert.strictEqual((await post(`/api/job/${start.data.id}/output`, {file: 5, index: 0})).status, 404);
+
+  // Dropped files: the status carries names only; the text comes whole from /output, every subtitle of a long file.
+  const ts = s => new Date(s * 1000).toISOString().slice(11, 23).replace('.', ',');
+  const long = Array.from({length: 420}, (_, i) => `${i + 1}\n${ts(i * 3)} --> ${ts(i * 3 + 2)}\nLine ${i + 1}\n`).join('\n');
+  const up = await post('/api/translate', {
+    files: [{name: 'Long.srt', data: Buffer.from(long).toString('base64')}],
+    options: {provider: 'openai', apiKey: 'test', url, model: 'beta-large', to: ['he'], analyze: false, force: true},
+  });
+  assert.strictEqual(up.status, 200, JSON.stringify(up.data));
+  let upJob;
+  for (let i = 0; i < 400; i++) {
+    upJob = await (await fetch(`${base}/api/job/${up.data.id}`)).json();
+    if (upJob.status !== 'running') break;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  assert.strictEqual(upJob.files[0].error, null);
+  assert.deepStrictEqual(upJob.files[0].outputs, [{to: 'he', name: 'Long.he.srt'}]);
+  const upText = (await post(`/api/job/${up.data.id}/output`, {file: 0, index: 0})).data.content;
+  assert.strictEqual(upText.trim().split(/\n\s*\n/).length, 420);
+  assert.match(upText, /420\n00:20:57,000 --> 00:20:59,000\nשורה מתורגמת/);
   assert.match(fs.readFileSync(path.join(s1, 'Web.S01E02.he.srt'), 'utf8'), /שורה מתורגמת/);
   assert.deepStrictEqual(job.notesSaved, [path.join(show, 'subtitle-glossary.json')]);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(show, 'subtitle-glossary.json'), 'utf8')).he.characters[0].target, 'דנה');

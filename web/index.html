@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,7 +31,9 @@
 
   header.top { max-width:1120px; margin:0 auto; padding:26px 20px 6px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
   header.top h1 { font-size:24px; margin:0; letter-spacing:-.01em; }
-  header.top p { margin:0; color:var(--mute); font-size:14.5px; }
+  header.top p { margin:0; color:var(--mute); font-size:14.5px; flex:1 1 260px; }
+  header.top .lang { margin-inline-start:auto; display:flex; align-items:center; gap:6px; }
+  header.top .lang select { width:auto; padding:6px 10px; font-size:14px; }
 
   .layout { max-width:1120px; margin:0 auto; padding:16px 20px 60px; display:grid; grid-template-columns:260px 1fr; gap:22px; align-items:start; }
   .layout > * { min-width:0; }
@@ -126,7 +128,7 @@
   .m-price { font-size:13.5px; text-align:end; color:var(--mute); white-space:nowrap; }
   .m-price b { color:var(--ink); font-weight:600; display:block; }
   .m-tags { grid-column:2 / 4; }
-  .m-tags .badge { margin:2px 4px 0 0; }
+  .m-tags .badge { margin:2px 0 0; margin-inline-end:4px; }
 
   /* files */
   .drop { border:2px dashed var(--line); border-radius:14px; padding:34px 20px; text-align:center; color:var(--mute); cursor:pointer; }
@@ -134,6 +136,7 @@
   .drop b { color:var(--ink); display:block; font-size:16.5px; margin-bottom:4px; }
   .browser { border:1px solid var(--line); border-radius:12px; margin-top:10px; overflow:hidden; }
   .browser .bhead { display:flex; gap:8px; align-items:center; padding:8px 10px; background:var(--soft); border-bottom:1px solid var(--line); }
+  /* Right to left so a long path is cut at its start and its end (the folder you are in) stays visible. */
   .browser .bpath { font-family:var(--mono); font-size:13px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; }
   .browser ul { list-style:none; margin:0; padding:4px; max-height:280px; overflow:auto; }
   .browser li button { width:100%; text-align:start; background:none; color:var(--ink); border:0; font-weight:400; padding:7px 10px; border-radius:8px; display:flex; gap:10px; }
@@ -153,6 +156,13 @@
   fieldset { border:1px solid var(--line); border-radius:12px; padding:12px 16px 6px; margin:0 0 12px; }
   legend { font-weight:600; padding:0 6px; }
 
+  /* Paths, file names, model names and code keep their own left-to-right order inside right-to-left text. */
+  .path, .m-id, code { direction:ltr; unicode-bidi:isolate; }
+  .jname, .filelist li .grow { unicode-bidi:plaintext; }
+  [dir=rtl] .saved .path, [dir=rtl] .m-id, [dir=rtl] .jname, [dir=rtl] .filelist li .grow { text-align:right; }
+  /* An empty box shows its hint in the page's direction; what is typed keeps its own (dir=ltr or dir=auto). */
+  [dir=rtl] :is(input, textarea):placeholder-shown:not(#pathInput):not(#endpoint) { direction:rtl; }
+
   /* review */
   dl.review { display:grid; grid-template-columns:150px 1fr auto; gap:0; margin:0 0 22px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
   dl.review > * { padding:11px 14px; border-top:1px solid var(--line); margin:0; }
@@ -166,27 +176,32 @@
   .job .jname { font-weight:600; word-break:break-all; }
   .bar { height:8px; background:var(--soft); border-radius:9px; overflow:hidden; margin:8px 0 4px; }
   .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .35s; }
-  .small { font-size:13.5px; color:var(--mute); }
+  /* Not on buttons: a filled button keeps its own light text, or its label disappears into the blue. */
+  .small:not(button):not(.btn) { font-size:13.5px; color:var(--mute); }
   .res { margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .res .ok { color:var(--ok); font-weight:600; }
   .res .warn { color:var(--warn); font-weight:600; }
   .err { color:var(--bad); font-weight:600; margin-top:6px; }
-  pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; max-height:260px; overflow:auto; white-space:pre-wrap; font:13px/1.5 var(--mono); margin:8px 0 0; unicode-bidi:plaintext; text-align:start; }
+  .saved { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--ok-soft); display:flex; flex-direction:column; gap:2px; }
+  .saved b { color:var(--ok); }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; max-height:420px; overflow:auto; white-space:pre-wrap; font:13px/1.5 var(--mono); margin:8px 0 0; unicode-bidi:plaintext; text-align:start; }
   .spin { display:inline-block; width:15px; height:15px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>🎬 Subtitle Translator</h1>
-  <p>Runs on this computer. Subtitle text is sent only to the engine you choose.</p>
+  <h1><span aria-hidden="true">🎬</span> <span id="appTitle">Subtitle Translator</span></h1>
+  <p id="tagline">Runs on this computer. Subtitle text is sent only to the engine you choose.</p>
+  <label class="lang"><span aria-hidden="true">🌐</span><select id="uiLang" aria-label="Page language"></select></label>
 </header>
 <div class="layout">
-  <nav class="steps" aria-label="Steps"><ol id="steps"></ol></nav>
+  <nav class="steps" id="stepsNav" aria-label="Steps"><ol id="steps"></ol></nav>
   <main class="panel" id="panel" aria-live="off"></main>
 </div>
 <div class="sr" id="announce" aria-live="polite"></div>
 
+<script src="i18n.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -212,10 +227,100 @@ function el(tag, props, ...kids) {
 }
 const say = msg => { $('announce').textContent = ''; setTimeout(() => { $('announce').textContent = msg; }, 30); };
 
+// ---------- page language ----------
+let L = 'en';
+let names = null; // language names in the page language
+const locale = () => (L === 'ar' ? 'ar-u-nu-latn' : L); // Arabic with the same digits as timestamps and prices
+const isRTL = () => I18N[L].dir === 'rtl';
+const num = v => new Intl.NumberFormat(locale()).format(v);
+
+// A text in the page language. {name} placeholders come from vars; vars.n picks the plural form.
+function T(id, vars = {}) {
+  const table = I18N[L].s[id] !== undefined ? I18N[L].s : I18N.en.s;
+  let s = table[id];
+  if (s === undefined) return id;
+  if (typeof s === 'object') s = s[new Intl.PluralRules(locale()).select(Number(vars.n))] ?? s.other;
+  return s.replace(/\{(\w+)\}/g, (hole, k) => {
+    if (!(k in vars)) return hole;
+    const v = typeof vars[k] === 'number' ? num(vars[k]) : String(vars[k]);
+    // Isolated, so a name or number keeps its own direction inside right-to-left text.
+    return isRTL() ? `\u2068${v}\u2069` : v;
+  });
+}
+// The same with page elements (code, paths) for some placeholders: returns a list for el().
+function TE(id, vars = {}) {
+  const nodes = {};
+  const flat = {};
+  for (const [k, v] of Object.entries(vars)) {
+    if (v instanceof Node) { nodes[k] = v; flat[k] = `\u0000${k}\u0000`; } else flat[k] = v;
+  }
+  return T(id, flat).split('\u0000').map((part, i) => (i % 2 ? nodes[part] : part)).filter(p => p !== '');
+}
+// Messages from the translator are in English; the common ones are shown in the page language.
+const SERVER_TEXT = [
+  [/^That folder or file does not exist$/, 'srv.notExist'],
+  [/^Not a folder$/, 'srv.notFolder'],
+  [/^Not found: (.+)$/, 'srv.notFound', 'path'],
+  [/^Choose at least one language to translate to$/, 'srv.noLang'],
+  [/^Nothing to translate: choose a folder or files first$/, 'srv.nothing'],
+  [/^cancelled$/, 'srv.cancelled'],
+  [/^skipped: same error as above$/, 'srv.sameError'],
+  [/^Reading the whole title to learn characters and terms…$/, 'srv.reading'],
+  [/^output exists: (.+?) \(use --force to redo\)$/, 'srv.outputExists', 'name'],
+];
+function TS(msg) {
+  const text = String(msg || '');
+  for (const [re, id, hole] of SERVER_TEXT) {
+    const m = text.match(re);
+    if (m) return T(id, hole ? {[hole]: m[1]} : {});
+  }
+  return text;
+}
+const list = items => items.join(T('common.comma'));
+
+// Language names come from the browser, in the page language; the tool's English names are the fallback.
+const NAME_TAGS = {zh: 'zh-Hans', 'zh-tw': 'zh-Hant', 'pt-br': 'pt-BR'};
+function langName(c) {
+  if (names) {
+    try {
+      const n = names.of(NAME_TAGS[c] || c);
+      if (n && n.toLowerCase() !== c.toLowerCase()) return n[0].toLocaleUpperCase(L) + n.slice(1);
+    } catch { /* a code the browser does not know */ }
+  }
+  return (meta && meta.languages[c]) || c;
+}
+// Engine names come from the tool; their notes in brackets are shown in the page language.
+const LABEL_NOTES = {'free, no key': 'label.freeNoKey', 'has free models': 'label.hasFree', 'free tier': 'label.freeTier', 'free endpoints': 'label.freeEndpoints'};
+const provLabel = label => String(label || '').replace(/\(([^)]+)\)/, (all, note) => (LABEL_NOTES[note] ? `(${T(LABEL_NOTES[note])})` : all));
+
+function pickLang() {
+  const saved = localStorage.getItem('st-lang');
+  if (I18N[saved]) return saved;
+  for (const tag of navigator.languages || [navigator.language || 'en']) {
+    const c = String(tag).toLowerCase().split('-')[0];
+    const code = c === 'iw' ? 'he' : c;
+    if (I18N[code]) return code;
+  }
+  return 'en';
+}
+function setLang(code, redraw = true) {
+  L = I18N[code] ? code : 'en';
+  document.documentElement.lang = L;
+  document.documentElement.dir = I18N[L].dir;
+  try { names = new Intl.DisplayNames([locale()], {type: 'language'}); } catch { names = null; }
+  document.title = T('app.title');
+  $('appTitle').textContent = T('app.title');
+  $('tagline').textContent = T('app.tagline');
+  $('stepsNav').setAttribute('aria-label', T('app.steps'));
+  $('uiLang').setAttribute('aria-label', T('app.language'));
+  $('uiLang').value = L;
+  if (redraw && meta) go(step, false);
+}
+
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  if (!r.ok) throw new Error(data.error || T('app.requestFailed', {status: r.status}));
   return data;
 }
 
@@ -237,9 +342,9 @@ let furthest = 0;
 
 const prov = () => meta.providers.find(p => p.id === S.provider);
 const isLLM = () => Boolean(prov() && prov().kind === 'llm');
-const langName = c => (meta.languages[c] || c);
 const keyNeeded = () => { const p = prov(); return Boolean(p && p.needsKey && !p.ready); };
 const urlNeeded = () => { const p = prov(); return Boolean(p && p.urlEnv && !p.urlReady); };
+const genreName = g => (!g ? '' : I18N.en.s['genre.' + g] ? T('genre.' + g) : g[0].toUpperCase() + g.slice(1));
 
 function persist() {
   Object.assign(store, {
@@ -269,39 +374,41 @@ function selectProvider(id) {
 }
 
 // ---------- steps ----------
+// Each step's title is the text step.<id> and its lead lead.<id>.
 const STEPS = [
-  {id: 'engine', title: 'Engine', lead: 'Which service should translate? The free engines are instant; an AI model (LLM) reads the scene and gets tone and gender right.',
-    applies: () => true, render: renderEngine, check: () => (S.provider ? '' : 'Choose an engine to continue.'), sum: () => (prov() ? prov().label.replace(/ \(.*\)$/, '') : '')},
-  {id: 'key', title: 'API key', lead: '',
+  {id: 'engine', lead: () => T('lead.engine'),
+    applies: () => true, render: renderEngine, check: () => (S.provider ? '' : T('check.engine')), sum: () => (prov() ? prov().label.replace(/ \(.*\)$/, '') : '')},
+  {id: 'key', lead: null,
     applies: () => keyNeeded() || urlNeeded(), render: renderKey,
-    check: () => (keyNeeded() && !S.apiKey.trim() ? 'Enter the API key to continue.' : urlNeeded() && !S.url.trim() ? 'Enter the endpoint address to continue.' : ''),
-    sum: () => (S.apiKey ? 'Entered' : '')},
-  {id: 'model', title: 'Model', lead: 'Pick the model. Prices are in US dollars per million tokens; a feature film is roughly 100,000 tokens in all.',
-    applies: isLLM, render: renderModel, check: () => (S.model.trim() ? '' : 'Choose a model to continue.'), sum: () => S.model},
-  {id: 'langs', title: 'Languages', lead: 'Choose one or more languages to translate into. Each gets its own file.',
-    applies: () => true, render: renderLangs, check: () => (S.to.length ? '' : 'Choose at least one language.'), sum: () => S.to.map(langName).join(', ')},
-  {id: 'files', title: 'Files', lead: 'Which subtitles should be translated?',
+    check: () => (keyNeeded() && !S.apiKey.trim() ? T('check.key') : urlNeeded() && !S.url.trim() ? T('check.url') : ''),
+    sum: () => (S.apiKey ? T('sum.key') : '')},
+  {id: 'model', lead: () => T('lead.model'),
+    applies: isLLM, render: renderModel, check: () => (S.model.trim() ? '' : T('check.model')), sum: () => S.model},
+  {id: 'langs', lead: () => T('lead.langs'),
+    applies: () => true, render: renderLangs, check: () => (S.to.length ? '' : T('check.langs')), sum: () => list(S.to.map(langName))},
+  {id: 'files', lead: () => T('lead.files'),
     applies: () => true, render: renderFiles, check: checkFiles, sum: filesSummary},
-  {id: 'about', title: 'About the title', lead: 'Optional, but it helps the model get names, gender and tone right.',
-    applies: isLLM, render: renderAbout, check: () => '', sum: () => (S.genre ? S.genre[0].toUpperCase() + S.genre.slice(1) : '') + (S.description.trim() ? ', described' : '')},
-  {id: 'output', title: 'Output', lead: 'How the translated file should look.',
+  {id: 'about', lead: () => T('lead.about'),
+    applies: isLLM, render: renderAbout, check: () => '', sum: () => (S.description.trim() ? T('sum.described', {genre: genreName(S.genre)}) : genreName(S.genre))},
+  {id: 'output', lead: () => T('lead.output'),
     applies: () => true, render: renderOutput, check: () => '', sum: outputSummary},
-  {id: 'review', title: 'Translate', lead: () => (S.job ? '' : 'Check your choices, then start.'),
-    applies: () => true, render: renderReview, check: () => '', sum: () => (S.job ? (S.job.status === 'running' ? 'Running…' : 'Done') : '')},
+  {id: 'review', lead: () => (S.job ? '' : T('lead.review')),
+    applies: () => true, render: renderReview, check: () => '', sum: () => (S.job ? (S.job.status === 'running' ? T('sum.running') : T('sum.done')) : '')},
 ];
+const stepTitle = s => T('step.' + s.id);
 const applicable = () => STEPS.map((s, i) => i).filter(i => STEPS[i].applies());
 
 function renderNav() {
   const ol = $('steps');
   ol.replaceChildren();
-  const list = applicable();
-  list.forEach((i, n) => {
+  const all = applicable();
+  all.forEach((i, n) => {
     const s = STEPS[i];
     const reachable = i <= furthest && !(S.job && S.job.status === 'running');
     const li = el('li', {class: i < step || (i <= furthest && i !== step && !s.check()) ? 'done' : '', 'aria-current': i === step ? 'step' : null},
       el('button', {type: 'button', disabled: !reachable || i === step, onclick: () => go(i)},
         el('span', {class: 'num', 'aria-hidden': 'true', text: i < step ? '✓' : String(n + 1)}),
-        el('span', {}, el('span', {class: 'st-title', text: s.title}), el('span', {class: 'st-sum', text: i <= furthest ? s.sum() || '' : ''}))));
+        el('span', {}, el('span', {class: 'st-title', text: stepTitle(s)}), el('span', {class: 'st-sum', text: i <= furthest ? s.sum() || '' : ''}))));
     ol.append(li);
   });
 }
@@ -313,19 +420,20 @@ function go(i, focus = true) {
   const panel = $('panel');
   const body = el('div', {class: 'body'});
   const why = el('span', {class: 'why', id: 'why', role: 'status'});
-  const list = applicable();
-  const pos = list.indexOf(i);
-  const back = el('button', {type: 'button', class: 'ghost', hidden: pos <= 0 || Boolean(S.job && S.job.status === 'running'), onclick: () => go(list[pos - 1])}, '← Back');
+  const all = applicable();
+  const pos = all.indexOf(i);
+  const back = el('button', {type: 'button', class: 'ghost', hidden: pos <= 0 || Boolean(S.job && S.job.status === 'running'), onclick: () => go(all[pos - 1])}, T('nav.back'));
   const next = el('button', {type: 'button', id: 'next', hidden: s.id === 'review', onclick: () => {
     const problem = s.check();
     if (problem) { why.textContent = problem; return; }
     persist();
     const now = applicable();
     go(now[now.indexOf(i) + 1]);
-  }}, 'Continue →');
+  }}, T('nav.next'));
+  const lead = s.lead ? s.lead() : '';
   panel.replaceChildren(
-    el('h2', {tabindex: '-1', id: 'stepTitle', text: s.title}),
-    (typeof s.lead === 'function' ? s.lead() : s.lead) ? el('p', {class: 'lead', text: typeof s.lead === 'function' ? s.lead() : s.lead}) : null,
+    el('h2', {tabindex: '-1', id: 'stepTitle', text: stepTitle(s)}),
+    lead ? el('p', {class: 'lead', text: lead}) : null,
     body,
     el('footer', {class: 'nav', hidden: s.id === 'review' && Boolean(S.job)}, back, why, el('span', {class: 'spacer'}), next),
   );
@@ -342,148 +450,150 @@ function refresh() {
 
 // ---------- 1. engine ----------
 const RECOMMENDED = ['gtx', 'edge', 'anthropic', 'openai', 'gemini', 'deepseek', 'openrouter', 'groq'];
-const BLURB = {
-  gtx: 'Instant and free. Plain machine translation.',
-  edge: 'Instant and free. Microsoft’s engine.',
-  anthropic: 'Most natural dialogue. Understands context, tone and gender.',
-  openai: 'ChatGPT models.',
-  gemini: 'Google’s AI models.',
-  deepseek: 'Good quality at a very low price.',
-  openrouter: 'One key for hundreds of models, some of them free.',
-  groq: 'Fast open models with a free tier (not Grok).',
-  grok: 'xAI’s Grok models. Paid.',
-};
+const BLURBS = ['gtx', 'edge', 'anthropic', 'openai', 'gemini', 'deepseek', 'openrouter', 'groq', 'grok'];
 function engineCard(p) {
-  const badge = p.free ? ['Free · no key', 'ok'] : p.ready ? ['Key set on this computer ✓', 'ok'] : keys[p.id] ? ['Key saved in this browser ✓', 'ok'] : p.freeTier ? ['Free tier · needs a key', 'info'] : p.needsKey ? ['Needs a key', ''] : null;
+  const badge = p.free ? [T('badge.free'), 'ok'] : p.ready ? [T('badge.keySet'), 'ok'] : keys[p.id] ? [T('badge.keySaved'), 'ok']
+    : p.freeTier ? [T('badge.freeTier'), 'info'] : p.needsKey ? [T('badge.needsKey'), ''] : null;
   return el('label', {class: 'choice'},
     el('input', {type: 'radio', name: 'engine', value: p.id, checked: S.provider === p.id, onchange: () => { selectProvider(p.id); refresh(); }}),
-    el('span', {class: 'c-title', text: p.label}),
-    BLURB[p.id] ? el('span', {class: 'c-text', text: BLURB[p.id]}) : null,
+    el('span', {class: 'c-title', text: provLabel(p.label)}),
+    BLURBS.includes(p.id) ? el('span', {class: 'c-text', text: T('blurb.' + p.id)}) : null,
     badge ? el('span', {class: 'badge ' + badge[1], text: badge[0]}) : null);
 }
 function renderEngine(box) {
   const by = id => meta.providers.find(p => p.id === id);
-  box.append(el('div', {class: 'choices', role: 'radiogroup', 'aria-label': 'Engines'}, RECOMMENDED.map(by).filter(Boolean).map(engineCard)));
+  box.append(el('div', {class: 'choices', role: 'radiogroup', 'aria-label': T('engine.aria')}, RECOMMENDED.map(by).filter(Boolean).map(engineCard)));
   const rest = meta.providers.filter(p => !RECOMMENDED.includes(p.id));
   const groups = [
-    ['AI models (LLMs)', p => p.kind === 'llm' && !p.freeTier],
-    ['AI gateways with a free tier', p => p.freeTier],
-    ['Machine translation services', p => p.kind === 'mt'],
+    [T('group.llm'), p => p.kind === 'llm' && !p.freeTier],
+    [T('group.gateways'), p => p.freeTier],
+    [T('group.mt'), p => p.kind === 'mt'],
   ];
   box.append(el('details', {class: 'more', open: rest.some(p => p.id === S.provider)},
-    el('summary', {text: `All engines (${meta.providers.length})`}),
+    el('summary', {text: T('engine.all', {n: meta.providers.length})}),
     groups.map(([title, f]) => [el('h4', {text: title}), el('div', {class: 'choices'}, rest.filter(f).map(engineCard))])));
 }
 
 // ---------- 2. key ----------
 function renderKey(box) {
   const p = prov();
+  const label = provLabel(p.label);
   if (keyNeeded()) {
-    const input = el('input', {type: 'password', id: 'apiKey', value: S.apiKey, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste the key here', oninput: e => { S.apiKey = e.target.value.trim(); refresh(); }});
-    const toggle = el('button', {type: 'button', class: 'ghost small', 'aria-controls': 'apiKey', onclick: () => { input.type = input.type === 'password' ? 'text' : 'password'; toggle.textContent = input.type === 'password' ? 'Show' : 'Hide'; }}, 'Show');
+    const input = el('input', {type: 'password', id: 'apiKey', dir: 'ltr', value: S.apiKey, autocomplete: 'off', spellcheck: 'false', placeholder: T('key.placeholder'), oninput: e => { S.apiKey = e.target.value.trim(); refresh(); }});
+    const toggle = el('button', {type: 'button', class: 'ghost small', 'aria-controls': 'apiKey', onclick: () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      toggle.textContent = input.type === 'password' ? T('key.show') : T('key.hide');
+    }}, T('key.show'));
     box.append(
-      el('p', {class: 'lead', text: `${p.label} needs an API key: a password-like code you create in your account there.${p.freeTier ? ' The free tier is free of charge, but it still needs a key.' : ''}`}),
-      el('label', {class: 'field', for: 'apiKey', text: `${p.label} API key`}),
+      el('p', {class: 'lead', text: T('key.lead', {label}) + (p.freeTier ? ' ' + T('key.freeTier') : '')}),
+      el('label', {class: 'field', for: 'apiKey', text: T('key.label', {label})}),
       el('div', {class: 'row'}, el('div', {class: 'grow'}, input), toggle),
-      p.keyUrl ? el('p', {class: 'hint'}, 'Don’t have one? ', el('a', {href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer', text: `Create a key at ${new URL(p.keyUrl).host} ↗`})) : null,
+      p.keyUrl ? el('p', {class: 'hint'}, T('key.none'), ' ', el('a', {href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer', text: T('key.create', {host: new URL(p.keyUrl).host})})) : null,
       el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.saveKey, onchange: e => { S.saveKey = e.target.checked; }}),
-        el('span', {}, el('b', {text: 'Remember the key in this browser'}), el('span', {class: 't', text: 'So you are not asked again on this computer. Uncheck on a shared computer.'}))),
-      el('div', {class: 'note info'}, 'To set it once for both this page and the terminal, add this line to the ', el('code', {text: '.env'}), ' file next to the tool: ', el('code', {text: `${p.env}=your-key`})),
+        el('span', {}, el('b', {text: T('key.remember')}), el('span', {class: 't', text: T('key.rememberHint')}))),
+      el('div', {class: 'note info'}, TE('key.env', {file: el('code', {text: '.env'}), line: el('code', {text: `${p.env}=your-key`})})),
     );
   }
   if (urlNeeded()) {
     box.append(
-      el('label', {class: 'field', for: 'endpoint', text: 'Endpoint address'}),
-      el('input', {type: 'text', id: 'endpoint', value: S.url, placeholder: 'https://<resource>.openai.azure.com/openai/deployments/<name>/chat/completions?api-version=…', oninput: e => { S.url = e.target.value.trim(); refresh(); }}),
-      el('p', {class: 'hint', text: `The full address of your deployment. You can also set ${p.urlEnv} in .env.`}),
+      el('label', {class: 'field', for: 'endpoint', text: T('url.label')}),
+      el('input', {type: 'text', id: 'endpoint', dir: 'ltr', value: S.url, placeholder: 'https://<resource>.openai.azure.com/openai/deployments/<name>/chat/completions?api-version=…', oninput: e => { S.url = e.target.value.trim(); refresh(); }}),
+      el('p', {class: 'hint'}, TE('url.hint', {env: el('code', {text: p.urlEnv}), file: el('code', {text: '.env'})})),
     );
   }
 }
 
 // ---------- 3. model ----------
 const perFilm = p => (p ? (75000 * p[0] + 30000 * p[1]) / 1e6 : null);
-const money = v => (v === null || v === undefined ? '' : v === 0 ? 'free' : v < 0.01 ? 'under $0.01' : `$${v < 1 ? v.toFixed(2) : v.toFixed(1)}`);
+const usd = v => `$${+v.toFixed(3)}`;
+const money = v => (v === null || v === undefined ? '' : v === 0 ? T('common.free') : v < 0.01 ? T('model.under') : `$${v < 1 ? v.toFixed(2) : v.toFixed(1)}`);
 function renderModel(box) {
   const p = prov();
+  const label = provLabel(p.label);
   const status = el('span', {class: 'small', role: 'status'});
-  const search = el('input', {type: 'search', placeholder: 'Search models', 'aria-label': 'Search models', value: S.filter, oninput: e => { S.filter = e.target.value; drawList(); }});
-  const list = el('div', {class: 'models', role: 'radiogroup', 'aria-label': `${p.label} models`});
+  const search = el('input', {type: 'search', dir: 'auto', placeholder: T('model.search'), 'aria-label': T('model.search'), value: S.filter, oninput: e => { S.filter = e.target.value; drawList(); }});
+  const rows = el('div', {class: 'models', role: 'radiogroup', 'aria-label': T('model.listAria', {label})});
   const info = el('div');
-  const other = el('input', {type: 'text', id: 'otherModel', placeholder: 'e.g. a model that is not in the list', oninput: e => { S.model = e.target.value.trim(); syncRadios(); refresh(); }});
+  const other = el('input', {type: 'text', id: 'otherModel', dir: 'ltr', placeholder: T('model.otherPlaceholder'), oninput: e => { S.model = e.target.value.trim(); syncRadios(); refresh(); }});
   const remember = el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.remember, onchange: e => { S.remember = e.target.checked; }}),
-    el('span', {}, el('b', {text: `Use this model with ${p.label} from now on`}), el('span', {class: 't', text: 'Saved in config.json, so the terminal will not ask either.'})));
-  box.append(el('div', {class: 'row'}, el('div', {class: 'grow'}, search), status), list, info,
-    el('h3', {}, el('label', {for: 'otherModel', text: 'Or type a model name'})), other, remember);
+    el('span', {}, el('b', {text: T('model.remember', {label})}), el('span', {class: 't', text: T('model.rememberHint')})));
+  box.append(el('div', {class: 'row'}, el('div', {class: 'grow'}, search), status), rows, info,
+    el('h3', {}, el('label', {for: 'otherModel', text: T('model.typeName')})), other, remember);
 
-  function syncRadios() { for (const r of list.querySelectorAll('input')) r.checked = r.value === S.model; }
+  function syncRadios() { for (const r of rows.querySelectorAll('input')) r.checked = r.value === S.model; }
   function drawList() {
     const all = S.models || [];
     const q = S.filter.trim().toLowerCase();
     const shown = (q ? all.filter(m => `${m.id} ${m.name || ''}`.toLowerCase().includes(q)) : all).slice(0, 250);
-    list.replaceChildren(...shown.map(m => {
+    rows.replaceChildren(...shown.map(m => {
       const film = perFilm(m.price);
       return el('label', {class: 'mrow'},
         el('input', {type: 'radio', name: 'model', value: m.id, checked: m.id === S.model, onchange: () => { S.model = m.id; other.value = ''; refresh(); }}),
         el('span', {class: 'm-id', text: m.id}),
-        el('span', {class: 'm-price'}, el('b', {text: m.price ? (film === 0 ? 'free' : `≈ ${money(film)} / film`) : 'price unknown'}), m.price && film !== 0 ? m.priceText.replace(' per 1M tokens', ' per 1M') : ''),
+        el('span', {class: 'm-price'},
+          el('b', {text: m.price ? (film === 0 ? T('common.free') : T('model.perFilm', {cost: money(film)})) : T('model.priceUnknown')}),
+          m.price && film !== 0 ? T('model.price', {approx: m.approx ? '~' : '', in: usd(m.price[0]), out: usd(m.price[1])}) : ''),
         m.name || m.isDefault || m.id === p.remembered ? el('span', {class: 'm-tags'},
           m.name ? el('span', {class: 'small', text: m.name + ' '}) : null,
-          m.isDefault ? el('span', {class: 'badge info', text: 'default'}) : null,
-          m.id === p.remembered ? el('span', {class: 'badge ok', text: 'your choice'}) : null) : null);
+          m.isDefault ? el('span', {class: 'badge info', text: T('model.default')}) : null,
+          m.id === p.remembered ? el('span', {class: 'badge ok', text: T('model.yours')}) : null) : null);
     }));
-    if (!shown.length) list.append(el('p', {class: 'small', style: 'padding:12px 14px;margin:0', text: q ? 'No model matches the search.' : 'No models.'}));
+    if (!shown.length) rows.append(el('p', {class: 'small', style: 'padding:12px 14px;margin:0', text: q ? T('model.noMatch') : T('model.none')}));
     if (!all.some(m => m.id === S.model)) other.value = S.model;
-    status.textContent = all.length ? `${all.length} model${all.length === 1 ? '' : 's'}${q ? `, ${shown.length} shown` : ''}` : '';
+    const count = T('model.count', {n: all.length});
+    status.textContent = all.length ? (q ? T('model.shown', {count, n: shown.length}) : count) : '';
   }
   const want = `${p.id}|${S.apiKey}|${S.url}`;
   if (S.models && S.modelsFor === want) { drawList(); showInfo(); return; }
-  status.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ` Getting the model list from ${p.label}…`);
+  status.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ' ' + T('model.loading', {label}));
   api('/api/models', {provider: p.id, apiKey: S.apiKey || undefined, url: S.url || undefined}).then(r => {
     S.models = r.models; S.modelsFor = want; S.modelsInfo = r;
     if (!S.model) S.model = (r.models.find(m => m.id === p.remembered) || r.models.find(m => m.isDefault) || r.models[0] || {}).id || '';
     if (STEPS[step].id === 'model') { drawList(); showInfo(); refresh(); }
-  }).catch(err => { status.textContent = ''; info.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: err.message})); });
+  }).catch(err => { status.textContent = ''; info.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: TS(err.message)})); });
   function showInfo() {
     const r = S.modelsInfo || {};
     const rejected = /HTTP 40[13]\b/.test(String(r.error || ''));
     const keyStep = STEPS.findIndex(x => x.id === 'key');
     info.replaceChildren(
       rejected ? el('div', {class: 'note bad', role: 'alert'},
-        el('b', {text: `${p.label} did not accept this API key.`}), ' Translating with it would fail. ',
-        STEPS[keyStep].applies() ? el('button', {type: 'button', class: 'link', onclick: () => go(keyStep)}, 'Check the key') : 'Check the key in your .env file.',
+        el('b', {text: T('model.rejected', {label})}), ' ', T('model.wouldFail'), ' ',
+        STEPS[keyStep].applies() ? el('button', {type: 'button', class: 'link', onclick: () => go(keyStep)}, T('model.checkKey')) : TE('model.checkKeyEnv', {file: el('code', {text: '.env'})}),
         el('div', {class: 'small', style: 'margin-top:4px', text: String(r.error).slice(0, 160)}))
-        : !r.live ? el('div', {class: 'note warn', text: r.needsKey ? 'Showing a short built-in list. Add a key to see every model your account can use.' : `The live list is not available (${String(r.error || '').slice(0, 140)}). Showing the built-in one.`}) : null,
-      el('p', {class: 'hint', text: '“≈ / film” is a rough cost for a feature film. Prices marked ~ are estimates from OpenRouter’s public list; your provider may bill differently.'}));
+        : !r.live ? el('div', {class: 'note warn', text: r.needsKey ? T('model.builtIn') : T('model.notLive', {error: String(r.error || '').slice(0, 140)})}) : null,
+      el('p', {class: 'hint', text: T('model.priceNote')}));
   }
 }
 
 // ---------- 4. languages ----------
 const POPULAR = ['he', 'en', 'ar', 'ru', 'es', 'fr', 'de', 'it', 'pt', 'uk', 'tr', 'pl', 'nl', 'zh', 'ja', 'ko', 'hi', 'fa'];
 function renderLangs(box) {
-  const chips = el('div', {class: 'chips', role: 'group', 'aria-label': 'Translate into'});
+  const chips = el('div', {class: 'chips', role: 'group', 'aria-label': T('langs.into')});
   const extra = el('div', {class: 'chips'});
   const draw = () => {
     chips.replaceChildren(...POPULAR.filter(c => meta.languages[c]).map(c => el('button', {type: 'button', class: 'chip', 'aria-pressed': String(S.to.includes(c)), onclick: () => toggle(c), text: langName(c)})));
-    extra.replaceChildren(...S.to.filter(c => !POPULAR.includes(c)).map(c => el('button', {type: 'button', class: 'chip', 'aria-pressed': 'true', 'aria-label': `Remove ${langName(c)}`, onclick: () => toggle(c), text: `${langName(c)} ✕`})));
+    extra.replaceChildren(...S.to.filter(c => !POPULAR.includes(c)).map(c => el('button', {type: 'button', class: 'chip', 'aria-pressed': 'true', 'aria-label': T('langs.remove', {lang: langName(c)}), onclick: () => toggle(c), text: `${langName(c)} ✕`})));
   };
   const toggle = c => { S.to = S.to.includes(c) ? S.to.filter(x => x !== c) : [...S.to, c]; draw(); refresh(); };
-  const otherInput = el('input', {type: 'text', id: 'otherLang', list: 'allLangs', placeholder: 'Type a language name or code'});
+  const otherInput = el('input', {type: 'text', id: 'otherLang', dir: 'auto', list: 'allLangs', placeholder: T('langs.placeholder')});
   const add = () => {
     const v = otherInput.value.trim().toLowerCase();
-    const code = meta.languages[v] ? v : Object.keys(meta.languages).find(k => meta.languages[k].toLowerCase() === v);
-    if (!code) { $('why').textContent = `Unknown language: ${otherInput.value}`; return; }
+    // A code, the English name, or the name in the page language.
+    const code = meta.languages[v] ? v : Object.keys(meta.languages).find(k => meta.languages[k].toLowerCase() === v || langName(k).toLowerCase() === v);
+    if (!code) { $('why').textContent = T('langs.unknown', {name: otherInput.value}); return; }
     if (!S.to.includes(code)) toggle(code);
     otherInput.value = '';
   };
   otherInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const sorted = Object.keys(meta.languages).map(k => [k, langName(k)]).sort((a, b) => a[1].localeCompare(b[1], L));
   const from = el('select', {id: 'fromLang', onchange: e => { S.from = e.target.value; refresh(); }},
-    el('option', {value: 'auto', text: 'Detect automatically'}),
-    Object.entries(meta.languages).map(([k, v]) => el('option', {value: k, text: v, selected: S.from === k})));
+    el('option', {value: 'auto', text: T('langs.auto')}),
+    sorted.map(([k, v]) => el('option', {value: k, text: v, selected: S.from === k})));
   box.append(
-    el('h3', {text: 'Translate into'}), chips, extra,
-    el('div', {class: 'row', style: 'margin-top:12px'}, el('div', {class: 'grow'}, el('label', {class: 'sr', for: 'otherLang', text: 'Another language'}), otherInput), el('button', {type: 'button', class: 'ghost', onclick: add}, 'Add')),
-    el('datalist', {id: 'allLangs'}, Object.entries(meta.languages).map(([k, v]) => el('option', {value: v, label: k}))),
-    el('h3', {}, el('label', {for: 'fromLang', text: 'The subtitles are in'})), from,
+    el('h3', {text: T('langs.into')}), chips, extra,
+    el('div', {class: 'row', style: 'margin-top:12px'}, el('div', {class: 'grow'}, el('label', {class: 'sr', for: 'otherLang', text: T('langs.other')}), otherInput), el('button', {type: 'button', class: 'ghost', onclick: add}, T('langs.add'))),
+    el('datalist', {id: 'allLangs'}, sorted.map(([, v]) => el('option', {value: v}))),
+    el('h3', {}, el('label', {for: 'fromLang', text: T('langs.from')})), from,
   );
   draw();
 }
@@ -491,17 +601,17 @@ function renderLangs(box) {
 // ---------- 5. files ----------
 let scanTimer = null;
 function checkFiles() {
-  if (S.source === 'upload') return S.uploads.length ? '' : 'Add at least one subtitle file.';
-  if (S.scanning) return 'Still looking for subtitle files…';
-  if (!S.path.trim()) return 'Choose a folder or a file.';
-  if (S.scanError) return S.scanError;
-  return S.scan && S.scan.files.length ? '' : 'There are no subtitle files to translate there.';
+  if (S.source === 'upload') return S.uploads.length ? '' : T('files.needUpload');
+  if (S.scanning) return T('files.stillScanning');
+  if (!S.path.trim()) return T('files.needPath');
+  if (S.scanError) return TS(S.scanError);
+  return S.scan && S.scan.files.length ? '' : T('files.noneThere');
 }
 function filesSummary() {
-  if (S.source === 'upload') return S.uploads.length ? `${S.uploads.length} uploaded file${S.uploads.length > 1 ? 's' : ''}` : '';
+  if (S.source === 'upload') return S.uploads.length ? T('files.uploaded', {n: S.uploads.length}) : '';
   if (!S.scan) return '';
-  const n = S.scan.files.length;
-  return `${n} file${n === 1 ? '' : 's'}${S.scan.folders.length === 1 ? ` in ${S.scan.folders[0].name}` : ''}`;
+  const files = T('files.count', {n: S.scan.files.length});
+  return S.scan.folders.length === 1 ? T('files.in', {files, folder: S.scan.folders[0].name}) : files;
 }
 const scanKey = () => [S.path.trim(), S.to.join(','), S.recursive].join('|');
 async function runScan(target) {
@@ -521,12 +631,12 @@ async function runScan(target) {
 }
 function drawScan(target) {
   if (!target || !target.isConnected) return;
-  if (S.scanning) { target.replaceChildren(el('p', {class: 'small'}, el('span', {class: 'spin', 'aria-hidden': 'true'}), ' Looking for subtitle files…')); return; }
-  if (S.scanError) { target.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: S.scanError})); return; }
+  if (S.scanning) { target.replaceChildren(el('p', {class: 'small'}, el('span', {class: 'spin', 'aria-hidden': 'true'}), ' ' + T('files.looking'))); return; }
+  if (S.scanError) { target.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: TS(S.scanError)})); return; }
   if (!S.scan) { target.replaceChildren(); return; }
   const files = S.scan.files;
   if (!files.length) {
-    target.replaceChildren(el('div', {class: 'note warn', text: 'No subtitle files to translate here (.srt, .vtt, .ass, .ssa, .lrc). Files that are already translations are skipped.' + (S.recursive ? '' : ' Try “Include sub-folders”.')}));
+    target.replaceChildren(el('div', {class: 'note warn', text: T('files.noneHere') + (S.recursive ? '' : ' ' + T('files.trySub', {sub: T('files.sub')}))}));
     return;
   }
   const finished = f => S.to.every(t => (f.done || []).includes(t));
@@ -534,12 +644,12 @@ function drawScan(target) {
   const todo = files.length - already;
   target.replaceChildren(
     todo
-      ? el('div', {class: 'note ok', role: 'status', text: `${todo} file${todo === 1 ? '' : 's'} will be translated. The translations are saved next to them.`})
-      : el('div', {class: 'note warn', role: 'status', text: 'Every file here is already translated into the languages you chose.'}),
-    already ? el('p', {class: 'hint', text: `${already} already translated: skipped, unless you tick “Redo files that were already translated” in the Output step.`}) : null,
+      ? el('div', {class: 'note ok', role: 'status', text: T('files.willTranslate', {n: todo})})
+      : el('div', {class: 'note warn', role: 'status', text: T('files.allDone')}),
+    already ? el('p', {class: 'hint', text: T('files.already', {n: already, force: T('out.force'), step: T('step.output')})}) : null,
     el('ul', {class: 'filelist'}, files.slice(0, 200).map(f => el('li', {},
       el('span', {class: 'grow', text: S.scan.folders.length > 1 ? `${f.dir.split(/[\\/]/).pop()} / ${f.name}` : f.name}),
-      (f.done || []).length ? el('span', {class: 'badge ' + (finished(f) ? 'ok' : 'info'), style: 'margin:0', text: `done: ${f.done.map(langName).join(', ')}`}) : null))),
+      (f.done || []).length ? el('span', {class: 'badge ' + (finished(f) ? 'ok' : 'info'), style: 'margin:0', text: T('files.done', {langs: list(f.done.map(langName))})}) : null))),
   );
 }
 function renderFiles(box) {
@@ -548,13 +658,13 @@ function renderFiles(box) {
   const pick = (v, title, text) => el('label', {class: 'choice'},
     el('input', {type: 'radio', name: 'source', value: v, checked: S.source === v, onchange: () => { S.source = v; disk.hidden = v !== 'disk'; up.hidden = v !== 'upload'; refresh(); }}),
     el('span', {class: 'c-title', text: title}), el('span', {class: 'c-text', text: text}));
-  box.append(el('div', {class: 'choices two', role: 'radiogroup', 'aria-label': 'Where are the subtitles?', style: 'margin-bottom:18px'},
-    pick('disk', 'A folder or file on this computer', 'Translations are saved next to the originals, and series notes are kept in the folder. Same as the terminal.'),
-    pick('upload', 'Upload files', 'Drop files on the page and download the translations when done.')), disk, up);
+  box.append(el('div', {class: 'choices two', role: 'radiogroup', 'aria-label': T('files.where'), style: 'margin-bottom:18px'},
+    pick('disk', T('files.disk'), T('files.diskText')),
+    pick('upload', T('files.upload'), T('files.uploadText'))), disk, up);
 
   // on this computer
   const result = el('div');
-  const pathInput = el('input', {type: 'text', id: 'pathInput', value: S.path, placeholder: 'C:\\Videos\\My Show\\Season 1', spellcheck: 'false', oninput: e => {
+  const pathInput = el('input', {type: 'text', id: 'pathInput', dir: 'ltr', value: S.path, placeholder: 'C:\\Videos\\My Show\\Season 1', spellcheck: 'false', oninput: e => {
     S.path = e.target.value; clearTimeout(scanTimer); scanTimer = setTimeout(() => runScan(result), 450); refresh();
   }});
   const browser = el('div', {class: 'browser', hidden: true});
@@ -562,42 +672,42 @@ function renderFiles(box) {
     if (!browser.hidden) { browser.hidden = true; browseBtn.setAttribute('aria-expanded', 'false'); return; }
     browser.hidden = false; browseBtn.setAttribute('aria-expanded', 'true');
     await openDir(S.path && !/\.(srt|vtt|ass|ssa|lrc)$/i.test(S.path) ? S.path : S.path.replace(/[\\/][^\\/]*$/, '') || meta.cwd);
-  }}, '📁 Browse…');
+  }}, T('files.browse'));
   async function openDir(dir) {
-    browser.replaceChildren(el('p', {class: 'small', style: 'padding:10px'}, el('span', {class: 'spin'}), ' Loading…'));
+    browser.replaceChildren(el('p', {class: 'small', style: 'padding:10px'}, el('span', {class: 'spin'}), ' ' + T('common.loading')));
     let r;
     try { r = await api('/api/browse', {dir}); } catch { r = await api('/api/browse', {dir: ''}); }
     const usable = Boolean(r.dir);
     browser.replaceChildren(
       el('div', {class: 'bhead'},
-        el('button', {type: 'button', class: 'ghost small', disabled: r.parent === null, onclick: () => openDir(r.parent), 'aria-label': 'Up one folder'}, '↑ Up'),
-        el('span', {class: 'bpath', title: r.dir, text: r.dir || 'Choose a starting point'}),
-        usable ? el('button', {type: 'button', class: 'small', onclick: () => choose(r.dir)}, 'Use this folder') : null),
-      el('ul', {'aria-label': 'Folder contents'},
-        r.folders.map(f => el('li', {}, el('button', {type: 'button', onclick: () => openDir(f.path)}, el('span', {'aria-hidden': 'true', text: '📁'}), f.name))),
-        r.files.map(f => el('li', {}, el('button', {type: 'button', onclick: () => choose(f.path)}, el('span', {'aria-hidden': 'true', text: '🎞️'}), f.name, el('span', {class: 'muted', text: ' · choose this file'})))),
-        usable && !r.folders.length && !r.files.length ? el('li', {class: 'small', style: 'padding:8px 10px', text: 'Empty folder.'}) : null));
+        el('button', {type: 'button', class: 'ghost small', disabled: r.parent === null, onclick: () => openDir(r.parent), 'aria-label': T('files.upAria')}, T('files.up')),
+        el('span', {class: 'bpath', title: r.dir, text: r.dir || T('files.startPoint')}),
+        usable ? el('button', {type: 'button', class: 'small', onclick: () => choose(r.dir)}, T('files.useFolder')) : null),
+      el('ul', {'aria-label': T('files.contents')},
+        r.folders.map(f => el('li', {}, el('button', {type: 'button', onclick: () => openDir(f.path)}, el('span', {'aria-hidden': 'true', text: '📁'}), el('bdi', {text: f.name})))),
+        r.files.map(f => el('li', {}, el('button', {type: 'button', onclick: () => choose(f.path)}, el('span', {'aria-hidden': 'true', text: '🎞️'}), el('bdi', {text: f.name}), el('span', {class: 'muted', text: T('files.chooseFile')})))),
+        usable && !r.folders.length && !r.files.length ? el('li', {class: 'small', style: 'padding:8px 10px', text: T('files.empty')}) : null));
   }
   function choose(p) {
     S.path = p; pathInput.value = p; browser.hidden = true; browseBtn.setAttribute('aria-expanded', 'false');
     runScan(result); pathInput.focus();
   }
   disk.append(
-    el('div', {}, el('label', {class: 'field', for: 'pathInput', text: 'Folder or subtitle file'}),
+    el('div', {}, el('label', {class: 'field', for: 'pathInput', text: T('files.pathLabel')}),
       el('div', {class: 'row'}, el('div', {class: 'grow'}, pathInput), browseBtn),
-      el('p', {class: 'hint', text: 'Paste a path, or use Browse. A folder translates every subtitle file in it, one per episode.'})),
+      el('p', {class: 'hint', text: T('files.pathHint')})),
     browser,
     el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.recursive, onchange: e => { S.recursive = e.target.checked; runScan(result); }}),
-      el('span', {}, el('b', {text: 'Include sub-folders'}), el('span', {class: 't', text: 'For a show folder with one folder per season.'}))),
+      el('span', {}, el('b', {text: T('files.sub')}), el('span', {class: 't', text: T('files.subHint')}))),
     result);
   if (S.path && S.scanKey !== scanKey()) runScan(result); else drawScan(result);
 
   // upload
   const fileInput = el('input', {type: 'file', multiple: true, accept: '.srt,.vtt,.ass,.ssa,.lrc', hidden: true, onchange: e => addFiles(e.target.files)});
-  const list = el('ul', {class: 'filelist', hidden: true});
-  const drop = el('div', {class: 'drop', role: 'button', tabindex: '0', 'aria-label': 'Choose subtitle files to upload',
+  const chosen = el('ul', {class: 'filelist', hidden: true});
+  const drop = el('div', {class: 'drop', role: 'button', tabindex: '0', 'aria-label': T('files.dropAria'),
     onclick: () => fileInput.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } }},
-    el('b', {text: 'Drop subtitle files here'}), 'or click to choose · .srt .vtt .ass .ssa .lrc · one file or a whole season');
+    el('b', {text: T('files.drop')}), T('files.dropHint'));
   for (const ev of ['dragover', 'dragenter']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); });
   for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); });
   drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
@@ -605,84 +715,84 @@ function renderFiles(box) {
     const add = [...fl].filter(f => /\.(srt|vtt|ass|ssa|lrc)$/i.test(f.name) && !S.uploads.some(u => u.name === f.name));
     S.uploads.push(...add);
     drawUploads(); refresh();
-    if (add.length) say(`${add.length} file${add.length > 1 ? 's' : ''} added`);
+    if (add.length) say(T('files.added', {n: add.length}));
   }
   function drawUploads() {
-    list.hidden = !S.uploads.length;
-    list.replaceChildren(...S.uploads.map((f, i) => el('li', {}, el('span', {class: 'grow', text: f.name}),
-      el('button', {type: 'button', class: 'ghost small', 'aria-label': `Remove ${f.name}`, onclick: () => { S.uploads.splice(i, 1); drawUploads(); refresh(); }}, 'Remove'))));
+    chosen.hidden = !S.uploads.length;
+    chosen.replaceChildren(...S.uploads.map((f, i) => el('li', {}, el('span', {class: 'grow', text: f.name}),
+      el('button', {type: 'button', class: 'ghost small', 'aria-label': T('files.removeAria', {name: f.name}), onclick: () => { S.uploads.splice(i, 1); drawUploads(); refresh(); }}, T('files.remove')))));
   }
-  up.append(drop, fileInput, list);
+  up.append(drop, fileInput, chosen);
   drawUploads();
 }
 
 // ---------- 6. about ----------
 function renderAbout(box) {
   box.append(
-    el('h3', {text: 'Content type'}),
-    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': 'Content type'}, meta.genres.map(g => el('label', {},
-      el('input', {type: 'radio', name: 'genre', value: g, checked: S.genre === g, onchange: () => { S.genre = g; refresh(); }}), el('span', {text: g[0].toUpperCase() + g.slice(1)})))),
-    el('h3', {}, el('label', {for: 'desc', text: 'About this title (optional)'})),
-    el('textarea', {id: 'desc', value: S.description, placeholder: 'e.g. Police drama. Detective Sam Carter is a woman; her partner Riley is a man. Casual, sharp dialogue.', oninput: e => { S.description = e.target.value; }}),
-    el('p', {class: 'hint', text: 'Who the characters are and their gender matters most for languages such as Hebrew, where verbs change with the speaker.'}),
+    el('h3', {text: T('about.type')}),
+    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': T('about.type')}, meta.genres.map(g => el('label', {},
+      el('input', {type: 'radio', name: 'genre', value: g, checked: S.genre === g, onchange: () => { S.genre = g; refresh(); }}), el('span', {text: genreName(g)})))),
+    el('h3', {}, el('label', {for: 'desc', text: T('about.desc')})),
+    el('textarea', {id: 'desc', dir: 'auto', value: S.description, placeholder: T('about.descPlaceholder'), oninput: e => { S.description = e.target.value; }}),
+    el('p', {class: 'hint', text: T('about.descHint')}),
     el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.analyze, onchange: e => { S.analyze = e.target.checked; }}),
-      el('span', {}, el('b', {text: 'Read the whole title first (recommended)'}), el('span', {class: 't', text: 'One extra request learns the characters, their gender and recurring terms, so names stay the same from start to finish.'}))),
+      el('span', {}, el('b', {text: T('about.analyze')}), el('span', {class: 't', text: T('about.analyzeHint')}))),
   );
   if (S.source !== 'disk' || !S.scan || !S.scan.folders.length) return;
-  box.append(el('h3', {text: 'Series notes'}),
-    el('p', {class: 'hint', style: 'margin-top:-4px', text: 'Character names, genders and terms are kept in a small file, so every episode and every later run translates them the same way. You can edit the file by hand.'}));
+  box.append(el('h3', {text: T('notes.title')}),
+    el('p', {class: 'hint', style: 'margin-top:-4px', text: T('notes.hint')}));
   for (const f of S.scan.folders) {
     const choice = S.notes[f.dir] || (S.notes[f.dir] = {mode: f.found ? 'use' : 'here'});
     const name = `notes-${f.dir}`;
     const opt = (mode, title, text, extra) => el('label', {class: 'check'},
       el('input', {type: 'radio', name, checked: choice.mode === mode, onchange: () => { choice.mode = mode; otherBox.hidden = mode !== 'other'; }}),
       el('span', {}, el('b', {text: title}), text ? el('span', {class: 't path', text}) : null, extra || null));
-    const otherBox = el('input', {type: 'text', hidden: choice.mode !== 'other', value: choice.path || '', 'aria-label': 'Folder for the series notes', placeholder: 'Folder for the notes', oninput: e => { choice.path = e.target.value; }});
-    const legend = `“${f.name}” · ${f.count} file${f.count === 1 ? '' : 's'}`;
+    const otherBox = el('input', {type: 'text', dir: 'ltr', hidden: choice.mode !== 'other', value: choice.path || '', 'aria-label': T('notes.folderAria'), placeholder: T('notes.folderPlaceholder'), oninput: e => { choice.path = e.target.value; }});
+    const legend = T('notes.legend', {name: f.name, files: T('files.count', {n: f.count})});
     box.append(f.found
       ? el('fieldset', {}, el('legend', {text: legend}),
-        el('p', {class: 'small', style: 'margin:0 0 4px'}, `Notes found (${f.counts.characters} characters, ${f.counts.terms} terms): `, el('span', {class: 'path', text: f.found})),
-        opt('use', 'Use them, and add what is new'), opt('fresh', 'Start over: replace them with what this run learns'), opt('none', 'Ignore them for this run'))
+        el('p', {class: 'small', style: 'margin:0 0 4px'}, T('notes.found', {c: f.counts.characters, t: f.counts.terms}), ' ', el('span', {class: 'path', text: f.found})),
+        opt('use', T('notes.use')), opt('fresh', T('notes.fresh')), opt('none', T('notes.ignore')))
       : el('fieldset', {}, el('legend', {text: legend}),
-        opt('here', 'This folder', f.here), opt('parent', 'Parent folder, shared by all seasons', f.parent),
-        opt('other', 'Another folder', '', otherBox), opt('none', 'Nowhere: do not keep notes')));
+        opt('here', T('notes.here'), f.here), opt('parent', T('notes.parent'), f.parent),
+        opt('other', T('notes.other'), '', otherBox), opt('none', T('notes.none'))));
   }
 }
 
 // ---------- 7. output ----------
 function outputSummary() {
-  const parts = [S.format ? S.format.toUpperCase() : 'Same format'];
-  if (S.bilingual) parts.push('bilingual');
-  if (S.rtlMarks) parts.push('RTL marks');
-  return parts.join(', ');
+  const parts = [S.format ? S.format.toUpperCase() : T('out.same')];
+  if (S.bilingual) parts.push(T('out.bilingualShort'));
+  if (S.rtlMarks) parts.push(T('out.rtlShort'));
+  return list(parts);
 }
 function renderOutput(box) {
-  const formats = [['', 'Same as input'], ['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS'], ['lrc', 'LRC']];
+  const formats = [['', T('out.sameAsInput')], ['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS'], ['lrc', 'LRC']];
   const firstBox = el('input', {type: 'checkbox', checked: S.originalFirst, disabled: !S.bilingual, onchange: e => { S.originalFirst = e.target.checked; }});
   const rtl = S.to.some(c => meta.rtl.includes(c));
   box.append(
-    el('h3', {text: 'File format'}),
-    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': 'File format'}, formats.map(([v, t]) => el('label', {},
+    el('h3', {text: T('out.format')}),
+    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': T('out.format')}, formats.map(([v, t]) => el('label', {},
       el('input', {type: 'radio', name: 'format', value: v, checked: S.format === v, onchange: () => { S.format = v; refresh(); }}), el('span', {text: t})))),
-    el('h3', {text: 'Options'}),
+    el('h3', {text: T('out.options')}),
     el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.bilingual, onchange: e => { S.bilingual = e.target.checked; firstBox.disabled = !S.bilingual; refresh(); }}),
-      el('span', {}, el('b', {text: 'Bilingual: translation and original together'}), el('span', {class: 't', text: 'For SRT and VTT input this makes a styled .ass file, with the original smaller underneath.'}))),
-    el('label', {class: 'check', style: 'padding-left:28px'}, firstBox, el('span', {}, el('b', {text: 'Original on top'}))),
+      el('span', {}, el('b', {text: T('out.bilingual')}), el('span', {class: 't', text: T('out.bilingualHint')}))),
+    el('label', {class: 'check', style: 'padding-inline-start:28px'}, firstBox, el('span', {}, el('b', {text: T('out.originalFirst')}))),
     el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.rtlMarks, onchange: e => { S.rtlMarks = e.target.checked; refresh(); }}),
-      el('span', {}, el('b', {text: 'Right-to-left punctuation fix'}), el('span', {class: 't', text: (rtl ? 'Recommended if a period or question mark shows on the wrong side in your player. ' : '') + 'Adds an invisible right-to-left mark to each line.'}))),
+      el('span', {}, el('b', {text: T('out.rtl')}), el('span', {class: 't', text: (rtl ? T('out.rtlRecommended') + ' ' : '') + T('out.rtlHint')}))),
     el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.force, onchange: e => { S.force = e.target.checked; }}),
-      el('span', {}, el('b', {text: 'Redo files that were already translated'}), el('span', {class: 't', text: 'Otherwise files whose translation already exists are skipped.'}))),
+      el('span', {}, el('b', {text: T('out.force')}), el('span', {class: 't', text: T('out.forceHint')}))),
   );
 }
 
 // ---------- 8. review and run ----------
 function renderReview(box) {
   if (S.job) return renderRun(box);
-  const rows = applicable().filter(i => STEPS[i].id !== 'review').map(i => [STEPS[i].title, STEPS[i].sum() || '—', i]);
+  const rows = applicable().filter(i => STEPS[i].id !== 'review').map(i => [stepTitle(STEPS[i]), STEPS[i].sum() || '—', i]);
   box.append(
-    el('dl', {class: 'review'}, rows.map(([t, v, i]) => [el('dt', {text: t}), el('dd', {text: v}), el('dd', {}, el('button', {type: 'button', class: 'link', onclick: () => go(i), 'aria-label': `Change ${t}`}, 'Change'))])),
-    isLLM() ? el('p', {class: 'hint', text: 'You pay the provider for what is used. Progress is saved as it goes: if you stop, starting again continues where it left off.'}) : null,
-    el('div', {class: 'row'}, el('button', {type: 'button', class: 'big', id: 'start', onclick: start}, 'Translate ▶')),
+    el('dl', {class: 'review'}, rows.map(([t, v, i]) => [el('dt', {text: t}), el('dd', {text: v}), el('dd', {}, el('button', {type: 'button', class: 'link', onclick: () => go(i), 'aria-label': T('review.changeAria', {step: t})}, T('review.change')))])),
+    isLLM() ? el('p', {class: 'hint', text: T('review.pay')}) : null,
+    el('div', {class: 'row'}, el('button', {type: 'button', class: 'big', id: 'start', onclick: start}, T('review.start'))),
     el('div', {id: 'startError'}),
   );
 }
@@ -701,7 +811,7 @@ async function start() {
   persist();
   const btn = $('start');
   btn.disabled = true;
-  btn.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ' Starting…');
+  btn.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ' ' + T('review.starting'));
   const disk = S.source === 'disk';
   const body = {
     paths: disk ? S.scan.files.map(f => f.path) : undefined,
@@ -720,8 +830,8 @@ async function start() {
     go(step, false);
     poll();
   } catch (err) {
-    btn.disabled = false; btn.textContent = 'Translate ▶';
-    $('startError').replaceChildren(el('div', {class: 'note bad', role: 'alert', text: err.message}));
+    btn.disabled = false; btn.textContent = T('review.start');
+    $('startError').replaceChildren(el('div', {class: 'note bad', role: 'alert', text: TS(err.message)}));
   }
 }
 
@@ -731,91 +841,124 @@ async function poll() {
   if (S.job.data.status && S.job.data.status !== 'running') {
     S.job.status = S.job.data.status;
     const bad = S.job.data.files.filter(f => f.error).length;
-    say(bad ? `Finished. ${bad} file${bad > 1 ? 's' : ''} had a problem.` : 'Translation finished.');
+    say(bad ? T('run.problems', {n: bad}) : T('run.finished'));
   }
   if (STEPS[step].id === 'review') { const body = $('panel').querySelector('.body'); body.replaceChildren(); renderRun(body); renderNav(); }
   if (S.job.status === 'running') setTimeout(poll, 700);
 }
 
-const cost = (v, approx) => (v === null || v === undefined ? 'cost unknown' : (approx && v ? '~' : '') + (v === 0 ? 'free' : v < 0.01 ? '<$0.01' : `$${v.toFixed(2)}`));
+const cost = (v, approx) => (v === null || v === undefined ? T('run.costUnknown') : (approx && v ? '~' : '') + (v === 0 ? T('common.free') : v < 0.01 ? '<$0.01' : `$${v.toFixed(2)}`));
 function renderRun(box) {
   const job = S.job;
   const d = job.data || {files: []};
   const running = job.status === 'running';
-  const total = d.files.reduce((a, f) => {
-    for (const p of Object.values(f.progress || {})) { a.done += p.done; a.all += p.total; }
-    return a;
-  }, {done: 0, all: 0});
   const doneFiles = d.files.filter(f => f.reports || f.error).length;
+  const n = d.files.length;
   box.append(
-    el('p', {class: 'lead', style: 'margin-top:-12px', text: `${d.engine || ''}`}),
+    el('p', {class: 'lead', style: 'margin-top:-12px', text: provLabel(d.engine || '')}),
     el('div', {class: 'row'},
       el('div', {class: 'grow'},
-        el('div', {class: 'bar', role: 'progressbar', 'aria-label': 'Overall progress', 'aria-valuemin': '0', 'aria-valuemax': String(d.files.length || 1), 'aria-valuenow': String(doneFiles)},
-          (() => { const i = el('i'); i.style.width = `${d.files.length ? Math.round((doneFiles / d.files.length) * 100) : 0}%`; return i; })()),
-        el('span', {class: 'small', text: running ? `File ${Math.min(doneFiles + 1, d.files.length)} of ${d.files.length}…` : job.status === 'cancelled' ? 'Cancelled. Progress so far is saved; start again to continue.' : `Finished: ${d.files.length} file${d.files.length === 1 ? '' : 's'}.`})),
-      running ? el('button', {type: 'button', class: 'ghost', onclick: () => api(`/api/job/${job.id}/cancel`, {}).catch(() => {})}, 'Cancel') : null),
-    job.lost ? el('div', {class: 'note bad', text: `Lost contact with the translator: ${job.lost}. Is the terminal window still open?`}) : null,
+        el('div', {class: 'bar', role: 'progressbar', 'aria-label': T('run.overall'), 'aria-valuemin': '0', 'aria-valuemax': String(n || 1), 'aria-valuenow': String(doneFiles)},
+          (() => { const i = el('i'); i.style.width = `${n ? Math.round((doneFiles / n) * 100) : 0}%`; return i; })()),
+        el('span', {class: 'small', text: running ? T('run.fileOf', {i: Math.min(doneFiles + 1, n), n}) : job.status === 'cancelled' ? T('run.cancelled')
+          : `${T('run.done', {n})} ${d.onDisk ? T('run.doneDisk') : T('run.doneUpload')}`})),
+      running ? el('button', {type: 'button', class: 'ghost', onclick: () => api(`/api/job/${job.id}/cancel`, {}).catch(() => {})}, T('run.cancel')) : null),
+    job.lost ? el('div', {class: 'note bad', text: T('run.lost', {error: job.lost})}) : null,
   );
-  for (const f of d.files) {
+  d.files.forEach((f, fi) => {
     const card = el('div', {class: 'job'}, el('div', {class: 'jname', text: f.name}));
     if (!f.reports && !f.error) {
       const prog = Object.values(f.progress || {});
       const done = prog.reduce((s, p) => s + p.done, 0), all = prog.reduce((s, p) => s + p.total, 0);
       const i = el('i'); i.style.width = `${all ? (done / all) * 100 : 0}%`;
-      card.append(el('div', {class: 'bar', role: 'progressbar', 'aria-label': `${f.name} progress`, 'aria-valuemin': '0', 'aria-valuemax': String(all || 1), 'aria-valuenow': String(done)}, i),
-        el('div', {class: 'small', text: all ? `${done} / ${all} subtitles${f.note ? ' · ' + f.note : ''}` : running ? f.note || 'Waiting…' : ''}));
+      card.append(el('div', {class: 'bar', role: 'progressbar', 'aria-label': T('run.progressAria', {name: f.name}), 'aria-valuemin': '0', 'aria-valuemax': String(all || 1), 'aria-valuenow': String(done)}, i),
+        el('div', {class: 'small', text: all ? T('run.progress', {done, all}) + (f.note ? ' · ' + TS(f.note) : '') : running ? (f.note ? TS(f.note) : T('run.waiting')) : ''}));
     }
-    if (f.error) card.append(el('div', {class: 'err', role: 'alert', text: f.error}));
+    if (f.error) card.append(el('div', {class: 'err', role: 'alert', text: TS(f.error)}));
     for (const r of f.reports || []) {
-      if (r.skipped) { card.append(el('div', {class: 'small', text: `${langName(r.to)}: skipped (${r.skipped})`})); continue; }
+      if (r.skipped) {
+        const reason = /^already in /.test(r.skipped) ? T('srv.alreadyIn', {lang: langName(r.to)}) : TS(r.skipped);
+        card.append(el('div', {class: 'small', text: T('run.skipped', {lang: langName(r.to), reason})}));
+        continue;
+      }
       const bad = r.failed.length;
-      const bits = [`${r.cues} subtitles`];
-      if (r.fromCache) bits.push(`${r.fromCache} resumed`);
-      if (r.usage && r.usage.input) bits.push(`${r.usage.input.toLocaleString()} in / ${r.usage.output.toLocaleString()} out tokens · ${cost(r.cost, d.approx)}`);
-      if (r.flagged.length) bits.push(`${r.flagged.length} look suspect: #${r.flagged.slice(0, 8).map(i => i + 1).join(', #')}`);
-      if (bad) bits.push(`${bad} left untranslated${r.errors[0] ? ` (${r.errors[0].slice(0, 120)})` : ''}`);
+      const bits = [T('run.subs', {n: r.cues})];
+      if (r.fromCache) bits.push(T('run.resumed', {n: r.fromCache}));
+      if (r.usage && r.usage.input) bits.push(`${T('run.tokens', {in: r.usage.input, out: r.usage.output})} · ${cost(r.cost, d.approx)}`);
+      if (r.flagged.length) bits.push(T('run.suspect', {n: r.flagged.length, list: '#' + r.flagged.slice(0, 8).map(i => i + 1).join(', #')}));
+      if (bad) bits.push(T('run.untranslated', {n: bad}) + (r.errors[0] ? ` (${r.errors[0].slice(0, 120)})` : ''));
       const line = el('div', {class: 'res'}, el('span', {class: bad ? 'warn' : 'ok', text: `${bad ? '!' : '✓'} ${langName(r.to)}`}), el('span', {class: 'small', text: bits.join(' · ')}));
       card.append(line);
-      if (d.onDisk) {
-        const w = (f.written || []).find(x => x.name === r.name);
-        if (w) card.append(outputActions(w.name, w.preview, null, w.path));
-      } else {
-        const out = (f.outputs || []).find(o => o.to === r.to);
-        if (out) card.append(outputActions(out.name, out.content.split('\n').slice(0, 30).join('\n'), out.content));
-      }
+      const outs = d.onDisk ? f.written || [] : f.outputs || [];
+      const oi = outs.findIndex(o => (d.onDisk ? o.name === r.name : o.to === r.to));
+      if (oi >= 0) card.append(outputActions(fi, oi, outs[oi].name, d.onDisk ? outs[oi].path : null));
     }
     box.append(card);
-  }
+  });
   if (running) return;
-  const uploads = d.files.flatMap(f => f.outputs || []);
+  const uploads = d.onDisk ? [] : d.files.flatMap((f, fi) => (f.outputs || []).map((o, oi) => ({fi, oi, name: o.name})));
+  const saveAll = async () => {
+    for (const u of uploads) { download(u.name, await outputText(u.fi, u.oi)); await new Promise(r => setTimeout(r, 250)); }
+  };
   box.append(
-    (d.notesSaved || []).length ? el('div', {class: 'note info'}, 'Series notes saved: ', ...d.notesSaved.map(p => el('span', {class: 'path', text: p + ' '})), el('br'), 'Edit this file to fix a name or a term once for the whole series.') : null,
+    (d.notesSaved || []).length ? el('div', {class: 'note info'}, T('run.notesSaved'), ' ', ...d.notesSaved.map(p => el('span', {class: 'path', text: p + ' '})), el('br'), T('run.notesEdit')) : null,
     el('div', {class: 'row', style: 'margin-top:18px'},
-      uploads.length > 1 ? el('button', {type: 'button', onclick: () => uploads.forEach((o, i) => setTimeout(() => download(o.name, o.content), i * 250))}, `Download all (${uploads.length})`) : null,
-      d.onDisk && d.files[0] && d.files[0].dir ? el('button', {type: 'button', class: 'ghost', onclick: () => api('/api/open-folder', {path: d.files[0].dir}).catch(() => {})}, 'Open the folder') : null,
-      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; S.scan = null; go(STEPS.findIndex(s => s.id === 'files')); }}, 'Translate more files'),
-      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; go(0); }}, 'Start over')),
+      uploads.length > 1 ? el('button', {type: 'button', onclick: () => saveAll().catch(err => say(err.message))}, T('run.saveAll', {n: uploads.length})) : null,
+      d.onDisk && d.files[0] && d.files[0].dir ? el('button', {type: 'button', class: 'ghost', onclick: () => api('/api/open-folder', {path: d.files[0].dir}).catch(() => {})}, T('run.openFolder')) : null,
+      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; S.scan = null; go(STEPS.findIndex(s => s.id === 'files')); }}, T('run.more')),
+      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; go(0); }}, T('run.startOver'))),
   );
 }
-function outputActions(name, previewText, content, file) {
-  const pre = el('pre', {hidden: true, text: previewText});
+// A translation's text is fetched once, when it is first shown or saved; the progress updates carry names only.
+const texts = new Map();
+const opened = new Set(); // translations the user is looking at: kept open while the page redraws the progress
+async function outputText(fi, oi) {
+  const key = `${S.job.id}/${fi}/${oi}`;
+  if (!texts.has(key)) texts.set(key, (await api(`/api/job/${S.job.id}/output`, {file: fi, index: oi})).content);
+  return texts.get(key);
+}
+
+// file: where it was saved on this computer; null for a dropped file, which is saved through the browser.
+function outputActions(fi, oi, name, file) {
+  const key = `${S.job.id}/${fi}/${oi}`;
+  const pre = el('pre', {hidden: !opened.has(key), tabindex: '0', 'aria-label': T('res.wholeAria', {name})});
+  const problem = el('div', {class: 'err', role: 'alert'});
+  const fill = async () => {
+    if (pre.textContent) return;
+    pre.textContent = T('common.loading');
+    try { pre.textContent = await outputText(fi, oi); } catch (err) { pre.textContent = ''; problem.textContent = err.message; }
+  };
+  if (opened.has(key)) fill();
+  const label = open => (open ? T('res.hide') : T('res.show'));
+  const show = el('button', {type: 'button', class: 'ghost small', 'aria-expanded': String(opened.has(key)), onclick: () => {
+    const open = pre.hidden;
+    pre.hidden = !open;
+    show.setAttribute('aria-expanded', String(open));
+    show.textContent = label(open);
+    if (open) { opened.add(key); fill(); } else opened.delete(key);
+  }}, label(opened.has(key)));
+  const save = el('button', {type: 'button', class: file ? 'ghost small' : '', title: T('res.saveTitle', {name}),
+    onclick: async () => { try { download(name, await outputText(fi, oi)); } catch (err) { problem.textContent = err.message; } }},
+  file ? T('res.saveCopy') : T('res.save'));
   return el('div', {},
-    el('div', {class: 'res'},
-      file ? el('span', {class: 'small'}, 'Saved: ', el('span', {class: 'path', text: file})) : null,
-      content !== null && content !== undefined ? el('button', {type: 'button', class: 'small', onclick: () => download(name, content)}, `Download ${name}`) : null,
-      el('button', {type: 'button', class: 'ghost small', 'aria-expanded': 'false', onclick: e => { pre.hidden = !pre.hidden; e.target.setAttribute('aria-expanded', String(!pre.hidden)); }}, 'Preview')),
-    pre);
+    file ? el('div', {class: 'saved'}, el('b', {text: T('res.savedNext')}), el('span', {class: 'path', text: file})) : null,
+    el('div', {class: 'res'}, save, show),
+    file ? null : el('div', {class: 'small', style: 'margin-top:6px'}, TE('res.savedAs', {name: el('span', {class: 'path', text: name})})),
+    problem, pre);
 }
 
 window.addEventListener('beforeunload', e => { if (S.job && S.job.status === 'running') { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- start ----------
 (async () => {
+  const picker = $('uiLang');
+  picker.replaceChildren(...Object.entries(I18N).map(([code, l]) => el('option', {value: code, lang: code, text: l.name})));
+  picker.addEventListener('change', () => { localStorage.setItem('st-lang', picker.value); setLang(picker.value); });
+  setLang(pickLang(), false);
   try {
     meta = await api('/api/meta');
   } catch (err) {
-    $('panel').replaceChildren(el('h2', {text: 'Cannot reach the translator'}), el('p', {class: 'lead', text: `${err.message}. Start it again with: node bin/srt-translate.js`}));
+    $('panel').replaceChildren(el('h2', {text: T('app.cannotReach')}), el('p', {class: 'lead', text: T('app.restart', {error: err.message})}));
     return;
   }
   const first = meta.providers.find(p => p.id === store.provider) ? store.provider : meta.defaults.provider;

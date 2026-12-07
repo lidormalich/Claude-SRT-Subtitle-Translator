@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const {findPrice, modelsUrl, formatPrice} = require('../src/models');
+const {findPrice, isEstimate, modelsUrl, formatPrice} = require('../src/models');
 const {NOTES_FILE, findNotes, notesPath, loadNotes, saveNotes, countNotes} = require('../src/series');
 
 const catalog = {
@@ -27,6 +27,11 @@ test('price lookup: first-party providers match the public list, gateways stay u
   assert.deepStrictEqual(findPrice(catalog, 'openai', 'gpt-x', {'gpt-x': [9, 9]}), [9, 9], 'config.json pricing wins');
   assert.strictEqual(formatPrice(null), 'price unknown');
   assert.strictEqual(formatPrice([0, 0]), 'free');
+  // The public list is OpenRouter's own price list: exact there, an estimate for other providers.
+  assert.strictEqual(isEstimate('openrouter', 'openai/gpt-x'), false);
+  assert.strictEqual(isEstimate('openai', 'gpt-x'), true);
+  assert.strictEqual(isEstimate('openai', 'gpt-x', {'gpt-x': [9, 9]}), false, 'config.json pricing is exact');
+  assert.strictEqual(isEstimate('gtx', 'whatever'), false, 'free engine');
 });
 
 test('models endpoint is derived from the chat endpoint', () => {
