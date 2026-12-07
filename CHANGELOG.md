@@ -17,6 +17,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.0.0] - 2026-12-07
+
+Rewrite. One modular code base replaces `translator.js`, `translator-optimized.js` and `utils.js`.
+
+### Added
+
+- Start scripts: double-click `start.bat` (Windows) or `start.command` (macOS), or run `./start.sh` or `npm start`; `npm run ui` and `npm run cli` skip the question
+- 35 engines: Claude, OpenAI, Gemini, DeepSeek, Mistral, Grok and other LLMs; gateways (OpenRouter, Groq, Cerebras, Nvidia, ...); DeepL, Google, Azure, Qwen-MT
+- Free translation with no key: Google (`gtx`) and Microsoft Edge (`edge`), each the other's fallback
+- `--fallback`: lines an engine fails on or refuses go to the next engine
+- WebVTT, ASS/SSA and LRC support, format conversion, bilingual output (styled ASS or stacked), several target languages per run
+- Pre-pass that learns characters, gender and terms; `--description`, `--instructions`, season-wide `--glossary`
+- Scene-aware batching with surrounding lines as context
+- Per-line ids with validation: missing, merged, untranslated or wrong-script lines are re-requested individually
+- Resume after interruption (per-line cache), `--dry-run` cost estimate, real token usage and cost reporting
+- `validate` command with `--fix`, `--extract`, `--rtl-marks`, line re-wrapping
+- Command-line flags, `.env` support for every provider, key rotation
+- Run with no files and the tool asks: browser page or terminal. Both walk through the same steps (engine, key, model with prices, languages, files, title and series notes, output). The page (`srt-translate ui`) adds a folder browser, file previews, and saves translations next to the originals like the terminal; it can also take dropped files
+- Model picker: with no `--model`, the provider's live model list is shown with prices and you choose; the choice can be remembered per provider (`--choose-model`, `--list-models`)
+- Automatic prices for non-Claude models from OpenRouter's public list, cached for a day and shown with ~ as estimates
+- Clear guidance when an engine needs an API key: which variable to set and where to get the key
+- Series notes (`subtitle-glossary.json`) kept in each series' own folder, found again on later runs and shared from a parent folder; the tool asks where to keep them (`--glossary <folder>`, `--no-glossary`, `-y`)
+- Test suite (`npm test`)
+
+### Changed
+
+- Output is named `movie.he.srt` (was `movie.HEBREW.srt`)
+- Claude defaults to `claude-sonnet-5-5`; sampling temperature is no longer sent to Claude, reasoning effort defaults to low
+- `package_json.json` renamed to `package.json`; Node.js 20.3+ required
+- The standard / optimized / AUTO modes are replaced by `--provider` and `--model`
+
+### Fixed
+
+- Subtitles could shift against their timing when the model merged or skipped a line
+- A failed batch was written out in the source language and counted as success
+- Encoding fallback never ran, so Windows-1255/1251/1252 and UTF-16 files came out garbled
+- Responses that begin with a thinking block were read incorrectly
+- `target_language` in config.json was ignored
+
+### Removed
+
+- `translator-optimized.js`: it called a model id that does not exist and deleted short and repeated subtitles from the output
+
+---
+
 ## [2.0.0] - 2025-01-15
 
 ### 🎉 Major Release - Complete Rewrite in Node.js

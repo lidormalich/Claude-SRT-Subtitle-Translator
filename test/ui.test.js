@@ -1,0 +1,195 @@
+'use strict';
+
+// The browser page's server and the "browser or terminal" question, against a fake OpenAI-compatible provider.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const {spawn} = require('child_process');
+
+const BIN = path.join(__dirname, '..', 'bin', 'srt-translate.js');
+const ms = n => `00:00:${String(Math.floor(n / 1000) % 60).padStart(2, '0')},${String(n % 1000).padStart(3, '0')}`;
+const SRT = Array.from({length: 45}, (_, i) => `${i + 1}\n${ms(i * 1000)} --> ${ms(i * 1000 + 800)}\nThis is spoken line number ${i + 1} of the episode.\n`).join('\n');
+
+let fake, url, root;
+const seen = {systems: []};
+
+test.before(async () => {
+  process.env.SRT_TRANSLATE_OFFLINE = '1';
+  fake = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', d => { body += d; }).on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.headers.authorization === 'Bearer bad') { res.statusCode = 401; return res.end('{"error":{"message":"Incorrect API key"}}'); }
+      if (req.url.endsWith('/models')) return res.end(JSON.stringify({data: [{id: 'alpha-small', created: 1}, {id: 'beta-large', created: 2}]}));
+      const j = JSON.parse(body);
+      seen.systems.push(j.messages[0].content);
+      let out;
+      try {
+        out = JSON.stringify(JSON.parse(j.messages[1].content).lines.map(l => ({id: l.id, text: `שורה מתורגמת ${l.id}`})));
+      } catch {
+        out = JSON.stringify({summary: 's', register: 'casual', characters: [{name: 'Dana', target: 'דנה', gender: 'female'}], terms: []});
+      }
+      res.end(JSON.stringify({choices: [{message: {content: out}, finish_reason: 'stop'}], usage: {prompt_tokens: 100, completion_tokens: 50}}));
+    });
+  });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r));
+  url = `http://127.0.0.1:${fake.address().port}/v1`;
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'srt-ui-'));
+  process.env.SRT_TRANSLATE_CACHE = path.join(root, 'cache');
+});
+
+test.after(() => {
+  fake.close();
+  fs.rmSync(root, {recursive: true, force: true});
+});
+
+function cli(args, input, untilText) {
+  return new Promise(resolve => {
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(_API_KEY|_TOKEN)$/.test(k)));
+    const p = spawn(process.execPath, [BIN, ...args], {cwd: root, env: {...clean, NO_COLOR: '1', SRT_TRANSLATE_INTERACTIVE: '1'}});
+    let out = '';
+    const onData = d => {
+      out += d;
+      if (untilText && out.includes(untilText)) p.kill();
+    };
+    p.stdout.on('data', onData);
+    p.stderr.on('data', onData);
+    p.stdin.end(input);
+    const timer = setTimeout(() => p.kill(), 15000);
+    p.on('close', code => { clearTimeout(timer); resolve({code, out}); });
+  });
+}
+
+test('no files given: asks browser or terminal; the terminal path asks the same steps as before', async () => {
+  const s1 = path.join(root, 'Term', 'Season 1');
+  fs.mkdirSync(s1, {recursive: true});
+  fs.writeFileSync(path.join(s1, 'Show.S01E01.srt'), SRT);
+  const cfg = path.join(root, 'Term', 'config.json');
+  fs.writeFileSync(cfg, '{}');
+  // terminal · engine 3 (OpenAI) · key · Hebrew · folder · movie · no description · model 1 · don't remember · notes: nowhere
+  const answers = ['2', '3', 'test', 'he', s1, '1', '', '1', 'n', '4'].join('\n') + '\n';
+  const r = await cli(['--url', url, '--config', cfg], answers);
+  assert.match(r.out, /How would you like to work\?/);
+  assert.match(r.out, /In the browser/);
+  assert.match(r.out, /Which OpenAI \(ChatGPT\) model\?/);
+  assert.match(r.out, /Where should they be kept\?/);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(fs.readFileSync(path.join(s1, 'Show.S01E01.he.srt'), 'utf8'), /שורה מתורגמת/);
+  assert.ok(!fs.existsSync(path.join(s1, 'subtitle-glossary.json')), '"nowhere" keeps no notes');
+});
+
+test('"cli" goes straight to the terminal steps without asking about the browser', async () => {
+  const s1 = path.join(root, 'Cli', 'Season 1');
+  fs.mkdirSync(s1, {recursive: true});
+  fs.writeFileSync(path.join(s1, 'Show.S01E02.srt'), SRT);
+  const cfg = path.join(root, 'Cli', 'config.json');
+  fs.writeFileSync(cfg, '{}');
+  // the same answers as above, without the first one (browser or terminal)
+  const answers = ['3', 'test', 'he', s1, '1', '', '1', 'n', '4'].join('\n') + '\n';
+  const r = await cli(['cli', '--url', url, '--config', cfg], answers);
+  assert.doesNotMatch(r.out, /How would you like to work\?/);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(fs.readFileSync(path.join(s1, 'Show.S01E02.he.srt'), 'utf8'), /שורה מתורגמת/);
+});
+
+test('no files given: choosing the browser starts the page', async () => {
+  const port = 4100 + Math.floor(Math.random() * 500);
+  const r = await cli(['--no-open', '--port', String(port)], '1\n', 'Subtitle translator is open at');
+  assert.match(r.out, new RegExp(`open at  http://localhost:${port}`));
+  assert.match(r.out, /reachable from this computer only/);
+});
+
+test('page: browse, scan, and translate a folder on disk with series notes, like the terminal', async () => {
+  const show = path.join(root, 'Web Show');
+  const s1 = path.join(show, 'Season 1');
+  fs.mkdirSync(s1, {recursive: true});
+  fs.writeFileSync(path.join(s1, 'Web.S01E01.srt'), SRT);
+  fs.writeFileSync(path.join(s1, 'Web.S01E02.srt'), SRT.replace(/episode/g, 'second episode'));
+  fs.writeFileSync(path.join(s1, 'Web.S01E01.he.srt'), 'an earlier translation: not a source');
+  const cfg = path.join(show, 'config.json');
+  fs.writeFileSync(cfg, '{}');
+
+  const {serve} = require('../src/server');
+  const port = 4700 + Math.floor(Math.random() * 500);
+  const log = console.log;
+  console.log = () => {};
+  serve({port, strictPort: true, env: {}, settings: {to: 'he,ru'}, configFile: cfg});
+  await new Promise(r => setTimeout(r, 200));
+  console.log = log;
+  try {
+    await pageFlow(`http://localhost:${port}`, {show, s1, cfg});
+  } finally {
+    process.emit('SIGINT'); // closes the page's server
+  }
+});
+
+async function pageFlow(base, {show, s1, cfg}) {
+  const post = (p, body) => fetch(base + p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(async r => ({status: r.status, data: await r.json()}));
+
+  const meta = await (await fetch(base + '/api/meta')).json();
+  assert.deepStrictEqual(meta.defaults.to, ['he', 'ru']);
+  assert.ok(meta.rtl.includes('he'));
+  assert.ok(meta.providers.every(p => !['ollama', 'lmstudio', 'custom', 'litellm', 'deeplx', 'libretranslate'].includes(p.id)));
+  assert.strictEqual(meta.providers.find(p => p.id === 'openai').ready, false);
+  assert.match(meta.providers.find(p => p.id === 'openai').keyHelp, /OPENAI_API_KEY=your-key/);
+
+  const listing = (await post('/api/browse', {dir: show})).data;
+  assert.deepStrictEqual(listing.folders.map(f => f.name), ['Season 1']);
+  const season = (await post('/api/browse', {dir: s1})).data;
+  assert.deepStrictEqual(season.files.map(f => f.name), ['Web.S01E01.he.srt', 'Web.S01E01.srt', 'Web.S01E02.srt']);
+  assert.ok((await post('/api/browse', {})).data.folders.length > 0, 'starting points');
+  assert.strictEqual((await post('/api/browse', {dir: path.join(root, 'nope')})).status, 400);
+
+  const scan = (await post('/api/scan', {path: s1, to: ['he']})).data;
+  assert.deepStrictEqual(scan.files.map(f => f.name), ['Web.S01E01.srt', 'Web.S01E02.srt'], 'earlier outputs are not sources');
+  assert.strictEqual(scan.folders.length, 1);
+  assert.strictEqual(scan.folders[0].found, null);
+  assert.strictEqual(scan.folders[0].parent, path.join(show, 'subtitle-glossary.json'));
+  assert.strictEqual((await post('/api/scan', {path: path.join(root, 'nope'), to: ['he']})).status, 400);
+
+  // Same answers as the terminal: model chosen and remembered, notes kept in the parent folder.
+  const start = await post('/api/translate', {
+    paths: scan.files.map(f => f.path),
+    notes: {[s1]: {mode: 'parent'}},
+    options: {provider: 'openai', apiKey: 'test', url, model: 'beta-large', rememberModel: true, to: ['he'], genre: 'series', force: true},
+  });
+  assert.strictEqual(start.status, 200, JSON.stringify(start.data));
+  let job;
+  for (let i = 0; i < 200; i++) {
+    job = await (await fetch(`${base}/api/job/${start.data.id}`)).json();
+    if (job.status !== 'running') break;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  assert.strictEqual(job.status, 'done');
+  assert.strictEqual(job.onDisk, true);
+  assert.deepStrictEqual(job.files.map(f => f.error), [null, null]);
+  assert.match(job.files[0].written[0].path, /Web\.S01E01\.he\.srt$/);
+  assert.match(job.files[0].written[0].preview, /שורה מתורגמת/);
+  assert.match(fs.readFileSync(path.join(s1, 'Web.S01E02.he.srt'), 'utf8'), /שורה מתורגמת/);
+  assert.deepStrictEqual(job.notesSaved, [path.join(show, 'subtitle-glossary.json')]);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(show, 'subtitle-glossary.json'), 'utf8')).he.characters[0].target, 'דנה');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(cfg, 'utf8')).models, {openai: 'beta-large'});
+
+  // Second run: the page now finds the notes, and its choice "use" sends them to the model.
+  const again = (await post('/api/scan', {path: s1, to: ['he']})).data;
+  assert.strictEqual(again.folders[0].found, path.join(show, 'subtitle-glossary.json'));
+  assert.deepStrictEqual(again.folders[0].counts, {characters: 1, terms: 0});
+  assert.deepStrictEqual(again.files.map(f => f.done), [['he'], ['he']], 'both episodes are marked as already translated');
+  assert.deepStrictEqual(scan.files.map(f => f.done), [['he'], []], 'before the run, only the first had one');
+
+  // A wrong key stops the job with the provider's message and writes nothing.
+  fs.writeFileSync(path.join(s1, 'Web.S01E03.srt'), SRT);
+  const bad = await post('/api/translate', {paths: [path.join(s1, 'Web.S01E03.srt')], options: {provider: 'openai', apiKey: 'bad', url, model: 'x', to: ['he'], analyze: false}});
+  for (let i = 0; i < 200; i++) {
+    job = await (await fetch(`${base}/api/job/${bad.data.id}`)).json();
+    if (job.status !== 'running') break;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  assert.match(job.files[0].error, /401/);
+  assert.ok(!fs.existsSync(path.join(s1, 'Web.S01E03.he.srt')));
+
+  assert.strictEqual((await post('/api/translate', {options: {provider: 'gtx', to: ['he']}})).status, 400, 'nothing to translate');
+}

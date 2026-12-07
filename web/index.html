@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Subtitle Translator</title>
+<style>
+  :root {
+    --bg:#f3f5f9; --panel:#fff; --ink:#141922; --mute:#5b6477; --line:#dde2ea; --soft:#eef1f6;
+    --accent:#3152db; --accent-ink:#fff; --accent-soft:#e9eeff;
+    --ok:#0f7656; --ok-soft:#e2f4ec; --warn:#94470a; --warn-soft:#fdf0e0; --bad:#b0261c; --bad-soft:#fbe6e4;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.05), 0 8px 24px rgba(16,24,40,.06);
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0e1117; --panel:#161a22; --ink:#e7eaf0; --mute:#9aa3b6; --line:#2a303b; --soft:#1d222c;
+      --accent:#8aa2ff; --accent-ink:#0e1117; --accent-soft:#222a44;
+      --ok:#55cf9f; --ok-soft:#14302a; --warn:#f2a866; --warn-soft:#382914; --bad:#f4817a; --bad-soft:#3b1c1a; --shadow:none;
+    }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font:16px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  a { color:var(--accent); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:6px; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+
+  header.top { max-width:1120px; margin:0 auto; padding:26px 20px 6px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header.top h1 { font-size:24px; margin:0; letter-spacing:-.01em; }
+  header.top p { margin:0; color:var(--mute); font-size:14.5px; }
+
+  .layout { max-width:1120px; margin:0 auto; padding:16px 20px 60px; display:grid; grid-template-columns:260px 1fr; gap:22px; align-items:start; }
+  .layout > * { min-width:0; }
+  @media (max-width: 820px) { .layout { grid-template-columns:1fr; } }
+
+  nav.steps ol { list-style:none; margin:0; padding:0; display:grid; gap:4px; position:sticky; top:16px; }
+  @media (max-width: 820px) { nav.steps ol { position:static; grid-auto-flow:column; grid-auto-columns:minmax(120px,1fr); overflow-x:auto; padding-bottom:6px; } }
+  nav.steps button { width:100%; display:grid; grid-template-columns:30px 1fr; gap:10px; align-items:center; text-align:start; background:none; border:1px solid transparent; border-radius:12px; padding:9px 10px; color:inherit; font:inherit; cursor:pointer; }
+  nav.steps button:disabled { cursor:default; opacity:.55; }
+  nav.steps button:not(:disabled):hover { background:var(--panel); border-color:var(--line); }
+  nav.steps li[aria-current="step"] button { background:var(--panel); border-color:var(--accent); box-shadow:var(--shadow); opacity:1; }
+  .num { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; background:var(--soft); color:var(--mute); }
+  li.done .num { background:var(--ok-soft); color:var(--ok); }
+  li[aria-current="step"] .num { background:var(--accent); color:var(--accent-ink); }
+  .st-title { display:block; font-weight:600; font-size:14.5px; }
+  .st-sum { display:block; font-size:12.5px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
+
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:26px 28px 22px; min-height:420px; display:flex; flex-direction:column; }
+  @media (max-width: 560px) { .panel { padding:20px 16px; } }
+  .panel h2 { margin:0 0 4px; font-size:21px; letter-spacing:-.01em; }
+  .panel h2:focus { outline:none; }
+  .lead { margin:0 0 20px; color:var(--mute); }
+  .body { flex:1; }
+  footer.nav { display:flex; align-items:center; gap:12px; margin-top:26px; padding-top:18px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  footer.nav .spacer { flex:1; }
+  .why { color:var(--warn); font-size:14px; }
+
+  button, .btn { font:inherit; font-weight:600; font-size:15px; padding:11px 20px; border-radius:10px; border:1px solid transparent; background:var(--accent); color:var(--accent-ink); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:8px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.ghost, .btn.ghost { background:transparent; color:var(--ink); border-color:var(--line); font-weight:500; }
+  button.ghost:hover:not(:disabled) { background:var(--soft); }
+  button.small, .btn.small { padding:6px 12px; font-size:14px; border-radius:8px; }
+  button.link { background:none; border:0; padding:0; color:var(--accent); font-weight:500; text-decoration:underline; text-underline-offset:3px; }
+  button.big { padding:14px 28px; font-size:17px; }
+
+  h3 { font-size:15.5px; margin:22px 0 10px; }
+  h3:first-child { margin-top:0; }
+  label.field { display:block; font-weight:600; font-size:14px; margin:0 0 6px; }
+  .hint { font-size:13.5px; color:var(--mute); margin-top:6px; }
+  input[type=text], input[type=password], input[type=search], select, textarea {
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); }
+  textarea { resize:vertical; min-height:84px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .row > .grow { flex:1; min-width:200px; }
+  .stack > * + * { margin-top:16px; }
+  .check { display:flex; gap:10px; align-items:flex-start; padding:10px 0; cursor:pointer; }
+  .check input { width:18px; height:18px; margin:3px 0 0; accent-color:var(--accent); flex:none; }
+  .check b { font-weight:600; display:block; }
+  .check span.t { font-size:13.5px; color:var(--mute); }
+
+  /* radio cards */
+  .choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
+  .choices.two { grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); }
+  label.choice { position:relative; display:block; border:1.5px solid var(--line); border-radius:12px; padding:13px 14px 12px; cursor:pointer; background:var(--panel); transition:border-color .12s, background .12s; }
+  label.choice:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  label.choice:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  label.choice:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+  label.choice input { position:absolute; opacity:0; pointer-events:none; }
+  .c-title { display:block; font-weight:650; }
+  .c-text { display:block; font-size:13.5px; color:var(--mute); margin-top:2px; }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; margin-top:8px; background:var(--soft); color:var(--mute); }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.info { background:var(--accent-soft); color:var(--accent); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  details.more { margin-top:16px; }
+  details.more > summary { cursor:pointer; font-weight:600; padding:8px 0; color:var(--accent); }
+  details.more h4 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); margin:14px 0 8px; }
+
+  /* segmented */
+  .seg { display:inline-flex; flex-wrap:wrap; gap:6px; }
+  .seg label { position:relative; }
+  .seg input { position:absolute; opacity:0; }
+  .seg span { display:inline-block; padding:8px 14px; border:1.5px solid var(--line); border-radius:99px; cursor:pointer; font-size:14.5px; }
+  .seg input:checked + span { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .seg input:focus-visible + span { outline:3px solid var(--accent); outline-offset:2px; }
+
+  /* chips */
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { font:inherit; font-size:14.5px; padding:7px 14px; border-radius:99px; border:1.5px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; font-weight:500; }
+  .chip[aria-pressed="true"] { border-color:var(--accent); background:var(--accent); color:var(--accent-ink); font-weight:600; }
+
+  /* models */
+  .models { border:1px solid var(--line); border-radius:12px; max-height:360px; overflow:auto; margin-top:12px; }
+  label.mrow { display:grid; grid-template-columns:22px 1fr auto; gap:4px 12px; align-items:center; padding:10px 14px; border-top:1px solid var(--line); cursor:pointer; }
+  label.mrow:first-child { border-top:0; }
+  label.mrow:hover { background:var(--soft); }
+  label.mrow:has(input:checked) { background:var(--accent-soft); }
+  label.mrow input { accent-color:var(--accent); width:17px; height:17px; margin:0; }
+  .m-id { font-family:var(--mono); font-size:14px; word-break:break-all; }
+  .m-name { grid-column:2; font-size:12.5px; color:var(--mute); }
+  .m-price { font-size:13.5px; text-align:end; color:var(--mute); white-space:nowrap; }
+  .m-price b { color:var(--ink); font-weight:600; display:block; }
+  .m-tags { grid-column:2 / 4; }
+  .m-tags .badge { margin:2px 4px 0 0; }
+
+  /* files */
+  .drop { border:2px dashed var(--line); border-radius:14px; padding:34px 20px; text-align:center; color:var(--mute); cursor:pointer; }
+  .drop.over { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .drop b { color:var(--ink); display:block; font-size:16.5px; margin-bottom:4px; }
+  .browser { border:1px solid var(--line); border-radius:12px; margin-top:10px; overflow:hidden; }
+  .browser .bhead { display:flex; gap:8px; align-items:center; padding:8px 10px; background:var(--soft); border-bottom:1px solid var(--line); }
+  .browser .bpath { font-family:var(--mono); font-size:13px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; }
+  .browser ul { list-style:none; margin:0; padding:4px; max-height:280px; overflow:auto; }
+  .browser li button { width:100%; text-align:start; background:none; color:var(--ink); border:0; font-weight:400; padding:7px 10px; border-radius:8px; display:flex; gap:10px; }
+  .browser li button:hover { background:var(--soft); }
+  .browser li .muted { color:var(--mute); }
+  .filelist { list-style:none; margin:10px 0 0; padding:0; border:1px solid var(--line); border-radius:12px; max-height:240px; overflow:auto; }
+  .filelist li { display:flex; gap:10px; align-items:center; padding:8px 12px; border-top:1px solid var(--line); font-size:14.5px; word-break:break-all; }
+  .filelist li:first-child { border-top:0; }
+  .filelist li .grow { flex:1; }
+
+  .note { border-radius:12px; padding:12px 14px; font-size:14.5px; margin-top:12px; }
+  .note.ok { background:var(--ok-soft); color:var(--ok); }
+  .note.warn { background:var(--warn-soft); color:var(--warn); }
+  .note.bad { background:var(--bad-soft); color:var(--bad); }
+  .note.info { background:var(--soft); color:var(--ink); }
+  .path { font-family:var(--mono); font-size:13px; word-break:break-all; }
+  fieldset { border:1px solid var(--line); border-radius:12px; padding:12px 16px 6px; margin:0 0 12px; }
+  legend { font-weight:600; padding:0 6px; }
+
+  /* review */
+  dl.review { display:grid; grid-template-columns:150px 1fr auto; gap:0; margin:0 0 22px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  dl.review > * { padding:11px 14px; border-top:1px solid var(--line); margin:0; }
+  dl.review > :nth-child(-n+3) { border-top:0; }
+  dl.review dt { color:var(--mute); font-size:14px; }
+  dl.review dd { word-break:break-word; }
+  @media (max-width: 560px) { dl.review { grid-template-columns:1fr auto; } dl.review dt { grid-column:1 / 3; padding-bottom:0; border-top:1px solid var(--line); } dl.review dd { border-top:0; } }
+
+  /* run */
+  .job { border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-top:10px; }
+  .job .jname { font-weight:600; word-break:break-all; }
+  .bar { height:8px; background:var(--soft); border-radius:9px; overflow:hidden; margin:8px 0 4px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .35s; }
+  .small { font-size:13.5px; color:var(--mute); }
+  .res { margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .res .ok { color:var(--ok); font-weight:600; }
+  .res .warn { color:var(--warn); font-weight:600; }
+  .err { color:var(--bad); font-weight:600; margin-top:6px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; max-height:260px; overflow:auto; white-space:pre-wrap; font:13px/1.5 var(--mono); margin:8px 0 0; unicode-bidi:plaintext; text-align:start; }
+  .spin { display:inline-block; width:15px; height:15px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>🎬 Subtitle Translator</h1>
+  <p>Runs on this computer. Subtitle text is sent only to the engine you choose.</p>
+</header>
+<div class="layout">
+  <nav class="steps" aria-label="Steps"><ol id="steps"></ol></nav>
+  <main class="panel" id="panel" aria-live="off"></main>
+</div>
+<div class="sr" id="announce" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Let every append/replaceChildren take nested lists and skip empty parts (null, undefined, false),
+// so optional pieces can be written inline: cond ? node : null.
+for (const name of ['append', 'replaceChildren']) {
+  const native = Element.prototype[name];
+  Element.prototype[name] = function (...kids) { return native.apply(this, kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); };
+}
+const PROPS = new Set(['value', 'checked', 'disabled', 'hidden', 'selected', 'open', 'textContent']);
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false && !PROPS.has(k)) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (PROPS.has(k)) n[k] = v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  n.append(kids);
+  return n;
+}
+const say = msg => { $('announce').textContent = ''; setTimeout(() => { $('announce').textContent = msg; }, 30); };
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  return data;
+}
+
+// ---------- state ----------
+const store = JSON.parse(localStorage.getItem('st2') || '{}');
+const keys = JSON.parse(localStorage.getItem('st-keys') || '{}');
+const S = {
+  provider: '', apiKey: '', url: '', saveKey: store.saveKey !== false,
+  model: '', remember: true, models: null, modelsFor: '', modelsInfo: null, filter: '',
+  to: [], from: 'auto',
+  source: store.source || 'disk', path: store.path || '', recursive: Boolean(store.recursive), scan: null, scanError: '', scanning: false, uploads: [],
+  genre: store.genre || 'movie', description: '', analyze: store.analyze !== false, notes: {},
+  format: store.format || '', bilingual: Boolean(store.bilingual), originalFirst: Boolean(store.originalFirst), rtlMarks: Boolean(store.rtlMarks), force: false,
+  job: null,
+};
+let meta = null;
+let step = 0;
+let furthest = 0;
+
+const prov = () => meta.providers.find(p => p.id === S.provider);
+const isLLM = () => Boolean(prov() && prov().kind === 'llm');
+const langName = c => (meta.languages[c] || c);
+const keyNeeded = () => { const p = prov(); return Boolean(p && p.needsKey && !p.ready); };
+const urlNeeded = () => { const p = prov(); return Boolean(p && p.urlEnv && !p.urlReady); };
+
+function persist() {
+  Object.assign(store, {
+    provider: S.provider, to: S.to, from: S.from, source: S.source, path: S.path, recursive: S.recursive, genre: S.genre, analyze: S.analyze,
+    format: S.format, bilingual: S.bilingual, originalFirst: S.originalFirst, rtlMarks: S.rtlMarks, saveKey: S.saveKey,
+    models: {...(store.models || {}), ...(S.model && isLLM() ? {[S.provider]: S.model} : {})},
+    urls: {...(store.urls || {}), ...(S.url ? {[S.provider]: S.url} : {})},
+  });
+  localStorage.setItem('st2', JSON.stringify(store));
+  if (S.saveKey && S.apiKey) keys[S.provider] = S.apiKey;
+  else if (!S.saveKey) delete keys[S.provider];
+  localStorage.setItem('st-keys', JSON.stringify(keys));
+}
+
+function selectProvider(id) {
+  if (S.provider === id) return;
+  S.provider = id;
+  const p = prov();
+  S.apiKey = keys[id] || '';
+  S.url = (store.urls || {})[id] || '';
+  S.model = p.remembered || (store.models || {})[id] || '';
+  S.remember = true;
+  furthest = step;
+  S.models = null;
+  S.modelsFor = '';
+  S.filter = '';
+}
+
+// ---------- steps ----------
+const STEPS = [
+  {id: 'engine', title: 'Engine', lead: 'Which service should translate? The free engines are instant; an AI model (LLM) reads the scene and gets tone and gender right.',
+    applies: () => true, render: renderEngine, check: () => (S.provider ? '' : 'Choose an engine to continue.'), sum: () => (prov() ? prov().label.replace(/ \(.*\)$/, '') : '')},
+  {id: 'key', title: 'API key', lead: '',
+    applies: () => keyNeeded() || urlNeeded(), render: renderKey,
+    check: () => (keyNeeded() && !S.apiKey.trim() ? 'Enter the API key to continue.' : urlNeeded() && !S.url.trim() ? 'Enter the endpoint address to continue.' : ''),
+    sum: () => (S.apiKey ? 'Entered' : '')},
+  {id: 'model', title: 'Model', lead: 'Pick the model. Prices are in US dollars per million tokens; a feature film is roughly 100,000 tokens in all.',
+    applies: isLLM, render: renderModel, check: () => (S.model.trim() ? '' : 'Choose a model to continue.'), sum: () => S.model},
+  {id: 'langs', title: 'Languages', lead: 'Choose one or more languages to translate into. Each gets its own file.',
+    applies: () => true, render: renderLangs, check: () => (S.to.length ? '' : 'Choose at least one language.'), sum: () => S.to.map(langName).join(', ')},
+  {id: 'files', title: 'Files', lead: 'Which subtitles should be translated?',
+    applies: () => true, render: renderFiles, check: checkFiles, sum: filesSummary},
+  {id: 'about', title: 'About the title', lead: 'Optional, but it helps the model get names, gender and tone right.',
+    applies: isLLM, render: renderAbout, check: () => '', sum: () => (S.genre ? S.genre[0].toUpperCase() + S.genre.slice(1) : '') + (S.description.trim() ? ', described' : '')},
+  {id: 'output', title: 'Output', lead: 'How the translated file should look.',
+    applies: () => true, render: renderOutput, check: () => '', sum: outputSummary},
+  {id: 'review', title: 'Translate', lead: () => (S.job ? '' : 'Check your choices, then start.'),
+    applies: () => true, render: renderReview, check: () => '', sum: () => (S.job ? (S.job.status === 'running' ? 'Running…' : 'Done') : '')},
+];
+const applicable = () => STEPS.map((s, i) => i).filter(i => STEPS[i].applies());
+
+function renderNav() {
+  const ol = $('steps');
+  ol.replaceChildren();
+  const list = applicable();
+  list.forEach((i, n) => {
+    const s = STEPS[i];
+    const reachable = i <= furthest && !(S.job && S.job.status === 'running');
+    const li = el('li', {class: i < step || (i <= furthest && i !== step && !s.check()) ? 'done' : '', 'aria-current': i === step ? 'step' : null},
+      el('button', {type: 'button', disabled: !reachable || i === step, onclick: () => go(i)},
+        el('span', {class: 'num', 'aria-hidden': 'true', text: i < step ? '✓' : String(n + 1)}),
+        el('span', {}, el('span', {class: 'st-title', text: s.title}), el('span', {class: 'st-sum', text: i <= furthest ? s.sum() || '' : ''}))));
+    ol.append(li);
+  });
+}
+
+function go(i, focus = true) {
+  step = i;
+  furthest = Math.max(furthest, i);
+  const s = STEPS[i];
+  const panel = $('panel');
+  const body = el('div', {class: 'body'});
+  const why = el('span', {class: 'why', id: 'why', role: 'status'});
+  const list = applicable();
+  const pos = list.indexOf(i);
+  const back = el('button', {type: 'button', class: 'ghost', hidden: pos <= 0 || Boolean(S.job && S.job.status === 'running'), onclick: () => go(list[pos - 1])}, '← Back');
+  const next = el('button', {type: 'button', id: 'next', hidden: s.id === 'review', onclick: () => {
+    const problem = s.check();
+    if (problem) { why.textContent = problem; return; }
+    persist();
+    const now = applicable();
+    go(now[now.indexOf(i) + 1]);
+  }}, 'Continue →');
+  panel.replaceChildren(
+    el('h2', {tabindex: '-1', id: 'stepTitle', text: s.title}),
+    (typeof s.lead === 'function' ? s.lead() : s.lead) ? el('p', {class: 'lead', text: typeof s.lead === 'function' ? s.lead() : s.lead}) : null,
+    body,
+    el('footer', {class: 'nav', hidden: s.id === 'review' && Boolean(S.job)}, back, why, el('span', {class: 'spacer'}), next),
+  );
+  s.render(body);
+  renderNav();
+  if (focus) $('stepTitle').focus();
+}
+
+function refresh() {
+  const why = $('why');
+  if (why && why.textContent) why.textContent = STEPS[step].check();
+  renderNav();
+}
+
+// ---------- 1. engine ----------
+const RECOMMENDED = ['gtx', 'edge', 'anthropic', 'openai', 'gemini', 'deepseek', 'openrouter', 'groq'];
+const BLURB = {
+  gtx: 'Instant and free. Plain machine translation.',
+  edge: 'Instant and free. Microsoft’s engine.',
+  anthropic: 'Most natural dialogue. Understands context, tone and gender.',
+  openai: 'ChatGPT models.',
+  gemini: 'Google’s AI models.',
+  deepseek: 'Good quality at a very low price.',
+  openrouter: 'One key for hundreds of models, some of them free.',
+  groq: 'Fast open models with a free tier (not Grok).',
+  grok: 'xAI’s Grok models. Paid.',
+};
+function engineCard(p) {
+  const badge = p.free ? ['Free · no key', 'ok'] : p.ready ? ['Key set on this computer ✓', 'ok'] : keys[p.id] ? ['Key saved in this browser ✓', 'ok'] : p.freeTier ? ['Free tier · needs a key', 'info'] : p.needsKey ? ['Needs a key', ''] : null;
+  return el('label', {class: 'choice'},
+    el('input', {type: 'radio', name: 'engine', value: p.id, checked: S.provider === p.id, onchange: () => { selectProvider(p.id); refresh(); }}),
+    el('span', {class: 'c-title', text: p.label}),
+    BLURB[p.id] ? el('span', {class: 'c-text', text: BLURB[p.id]}) : null,
+    badge ? el('span', {class: 'badge ' + badge[1], text: badge[0]}) : null);
+}
+function renderEngine(box) {
+  const by = id => meta.providers.find(p => p.id === id);
+  box.append(el('div', {class: 'choices', role: 'radiogroup', 'aria-label': 'Engines'}, RECOMMENDED.map(by).filter(Boolean).map(engineCard)));
+  const rest = meta.providers.filter(p => !RECOMMENDED.includes(p.id));
+  const groups = [
+    ['AI models (LLMs)', p => p.kind === 'llm' && !p.freeTier],
+    ['AI gateways with a free tier', p => p.freeTier],
+    ['Machine translation services', p => p.kind === 'mt'],
+  ];
+  box.append(el('details', {class: 'more', open: rest.some(p => p.id === S.provider)},
+    el('summary', {text: `All engines (${meta.providers.length})`}),
+    groups.map(([title, f]) => [el('h4', {text: title}), el('div', {class: 'choices'}, rest.filter(f).map(engineCard))])));
+}
+
+// ---------- 2. key ----------
+function renderKey(box) {
+  const p = prov();
+  if (keyNeeded()) {
+    const input = el('input', {type: 'password', id: 'apiKey', value: S.apiKey, autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste the key here', oninput: e => { S.apiKey = e.target.value.trim(); refresh(); }});
+    const toggle = el('button', {type: 'button', class: 'ghost small', 'aria-controls': 'apiKey', onclick: () => { input.type = input.type === 'password' ? 'text' : 'password'; toggle.textContent = input.type === 'password' ? 'Show' : 'Hide'; }}, 'Show');
+    box.append(
+      el('p', {class: 'lead', text: `${p.label} needs an API key: a password-like code you create in your account there.${p.freeTier ? ' The free tier is free of charge, but it still needs a key.' : ''}`}),
+      el('label', {class: 'field', for: 'apiKey', text: `${p.label} API key`}),
+      el('div', {class: 'row'}, el('div', {class: 'grow'}, input), toggle),
+      p.keyUrl ? el('p', {class: 'hint'}, 'Don’t have one? ', el('a', {href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer', text: `Create a key at ${new URL(p.keyUrl).host} ↗`})) : null,
+      el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.saveKey, onchange: e => { S.saveKey = e.target.checked; }}),
+        el('span', {}, el('b', {text: 'Remember the key in this browser'}), el('span', {class: 't', text: 'So you are not asked again on this computer. Uncheck on a shared computer.'}))),
+      el('div', {class: 'note info'}, 'To set it once for both this page and the terminal, add this line to the ', el('code', {text: '.env'}), ' file next to the tool: ', el('code', {text: `${p.env}=your-key`})),
+    );
+  }
+  if (urlNeeded()) {
+    box.append(
+      el('label', {class: 'field', for: 'endpoint', text: 'Endpoint address'}),
+      el('input', {type: 'text', id: 'endpoint', value: S.url, placeholder: 'https://<resource>.openai.azure.com/openai/deployments/<name>/chat/completions?api-version=…', oninput: e => { S.url = e.target.value.trim(); refresh(); }}),
+      el('p', {class: 'hint', text: `The full address of your deployment. You can also set ${p.urlEnv} in .env.`}),
+    );
+  }
+}
+
+// ---------- 3. model ----------
+const perFilm = p => (p ? (75000 * p[0] + 30000 * p[1]) / 1e6 : null);
+const money = v => (v === null || v === undefined ? '' : v === 0 ? 'free' : v < 0.01 ? 'under $0.01' : `$${v < 1 ? v.toFixed(2) : v.toFixed(1)}`);
+function renderModel(box) {
+  const p = prov();
+  const status = el('span', {class: 'small', role: 'status'});
+  const search = el('input', {type: 'search', placeholder: 'Search models', 'aria-label': 'Search models', value: S.filter, oninput: e => { S.filter = e.target.value; drawList(); }});
+  const list = el('div', {class: 'models', role: 'radiogroup', 'aria-label': `${p.label} models`});
+  const info = el('div');
+  const other = el('input', {type: 'text', id: 'otherModel', placeholder: 'e.g. a model that is not in the list', oninput: e => { S.model = e.target.value.trim(); syncRadios(); refresh(); }});
+  const remember = el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.remember, onchange: e => { S.remember = e.target.checked; }}),
+    el('span', {}, el('b', {text: `Use this model with ${p.label} from now on`}), el('span', {class: 't', text: 'Saved in config.json, so the terminal will not ask either.'})));
+  box.append(el('div', {class: 'row'}, el('div', {class: 'grow'}, search), status), list, info,
+    el('h3', {}, el('label', {for: 'otherModel', text: 'Or type a model name'})), other, remember);
+
+  function syncRadios() { for (const r of list.querySelectorAll('input')) r.checked = r.value === S.model; }
+  function drawList() {
+    const all = S.models || [];
+    const q = S.filter.trim().toLowerCase();
+    const shown = (q ? all.filter(m => `${m.id} ${m.name || ''}`.toLowerCase().includes(q)) : all).slice(0, 250);
+    list.replaceChildren(...shown.map(m => {
+      const film = perFilm(m.price);
+      return el('label', {class: 'mrow'},
+        el('input', {type: 'radio', name: 'model', value: m.id, checked: m.id === S.model, onchange: () => { S.model = m.id; other.value = ''; refresh(); }}),
+        el('span', {class: 'm-id', text: m.id}),
+        el('span', {class: 'm-price'}, el('b', {text: m.price ? (film === 0 ? 'free' : `≈ ${money(film)} / film`) : 'price unknown'}), m.price && film !== 0 ? m.priceText.replace(' per 1M tokens', ' per 1M') : ''),
+        m.name || m.isDefault || m.id === p.remembered ? el('span', {class: 'm-tags'},
+          m.name ? el('span', {class: 'small', text: m.name + ' '}) : null,
+          m.isDefault ? el('span', {class: 'badge info', text: 'default'}) : null,
+          m.id === p.remembered ? el('span', {class: 'badge ok', text: 'your choice'}) : null) : null);
+    }));
+    if (!shown.length) list.append(el('p', {class: 'small', style: 'padding:12px 14px;margin:0', text: q ? 'No model matches the search.' : 'No models.'}));
+    if (!all.some(m => m.id === S.model)) other.value = S.model;
+    status.textContent = all.length ? `${all.length} model${all.length === 1 ? '' : 's'}${q ? `, ${shown.length} shown` : ''}` : '';
+  }
+  const want = `${p.id}|${S.apiKey}|${S.url}`;
+  if (S.models && S.modelsFor === want) { drawList(); showInfo(); return; }
+  status.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ` Getting the model list from ${p.label}…`);
+  api('/api/models', {provider: p.id, apiKey: S.apiKey || undefined, url: S.url || undefined}).then(r => {
+    S.models = r.models; S.modelsFor = want; S.modelsInfo = r;
+    if (!S.model) S.model = (r.models.find(m => m.id === p.remembered) || r.models.find(m => m.isDefault) || r.models[0] || {}).id || '';
+    if (STEPS[step].id === 'model') { drawList(); showInfo(); refresh(); }
+  }).catch(err => { status.textContent = ''; info.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: err.message})); });
+  function showInfo() {
+    const r = S.modelsInfo || {};
+    const rejected = /HTTP 40[13]\b/.test(String(r.error || ''));
+    const keyStep = STEPS.findIndex(x => x.id === 'key');
+    info.replaceChildren(
+      rejected ? el('div', {class: 'note bad', role: 'alert'},
+        el('b', {text: `${p.label} did not accept this API key.`}), ' Translating with it would fail. ',
+        STEPS[keyStep].applies() ? el('button', {type: 'button', class: 'link', onclick: () => go(keyStep)}, 'Check the key') : 'Check the key in your .env file.',
+        el('div', {class: 'small', style: 'margin-top:4px', text: String(r.error).slice(0, 160)}))
+        : !r.live ? el('div', {class: 'note warn', text: r.needsKey ? 'Showing a short built-in list. Add a key to see every model your account can use.' : `The live list is not available (${String(r.error || '').slice(0, 140)}). Showing the built-in one.`}) : null,
+      el('p', {class: 'hint', text: '“≈ / film” is a rough cost for a feature film. Prices marked ~ are estimates from OpenRouter’s public list; your provider may bill differently.'}));
+  }
+}
+
+// ---------- 4. languages ----------
+const POPULAR = ['he', 'en', 'ar', 'ru', 'es', 'fr', 'de', 'it', 'pt', 'uk', 'tr', 'pl', 'nl', 'zh', 'ja', 'ko', 'hi', 'fa'];
+function renderLangs(box) {
+  const chips = el('div', {class: 'chips', role: 'group', 'aria-label': 'Translate into'});
+  const extra = el('div', {class: 'chips'});
+  const draw = () => {
+    chips.replaceChildren(...POPULAR.filter(c => meta.languages[c]).map(c => el('button', {type: 'button', class: 'chip', 'aria-pressed': String(S.to.includes(c)), onclick: () => toggle(c), text: langName(c)})));
+    extra.replaceChildren(...S.to.filter(c => !POPULAR.includes(c)).map(c => el('button', {type: 'button', class: 'chip', 'aria-pressed': 'true', 'aria-label': `Remove ${langName(c)}`, onclick: () => toggle(c), text: `${langName(c)} ✕`})));
+  };
+  const toggle = c => { S.to = S.to.includes(c) ? S.to.filter(x => x !== c) : [...S.to, c]; draw(); refresh(); };
+  const otherInput = el('input', {type: 'text', id: 'otherLang', list: 'allLangs', placeholder: 'Type a language name or code'});
+  const add = () => {
+    const v = otherInput.value.trim().toLowerCase();
+    const code = meta.languages[v] ? v : Object.keys(meta.languages).find(k => meta.languages[k].toLowerCase() === v);
+    if (!code) { $('why').textContent = `Unknown language: ${otherInput.value}`; return; }
+    if (!S.to.includes(code)) toggle(code);
+    otherInput.value = '';
+  };
+  otherInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const from = el('select', {id: 'fromLang', onchange: e => { S.from = e.target.value; refresh(); }},
+    el('option', {value: 'auto', text: 'Detect automatically'}),
+    Object.entries(meta.languages).map(([k, v]) => el('option', {value: k, text: v, selected: S.from === k})));
+  box.append(
+    el('h3', {text: 'Translate into'}), chips, extra,
+    el('div', {class: 'row', style: 'margin-top:12px'}, el('div', {class: 'grow'}, el('label', {class: 'sr', for: 'otherLang', text: 'Another language'}), otherInput), el('button', {type: 'button', class: 'ghost', onclick: add}, 'Add')),
+    el('datalist', {id: 'allLangs'}, Object.entries(meta.languages).map(([k, v]) => el('option', {value: v, label: k}))),
+    el('h3', {}, el('label', {for: 'fromLang', text: 'The subtitles are in'})), from,
+  );
+  draw();
+}
+
+// ---------- 5. files ----------
+let scanTimer = null;
+function checkFiles() {
+  if (S.source === 'upload') return S.uploads.length ? '' : 'Add at least one subtitle file.';
+  if (S.scanning) return 'Still looking for subtitle files…';
+  if (!S.path.trim()) return 'Choose a folder or a file.';
+  if (S.scanError) return S.scanError;
+  return S.scan && S.scan.files.length ? '' : 'There are no subtitle files to translate there.';
+}
+function filesSummary() {
+  if (S.source === 'upload') return S.uploads.length ? `${S.uploads.length} uploaded file${S.uploads.length > 1 ? 's' : ''}` : '';
+  if (!S.scan) return '';
+  const n = S.scan.files.length;
+  return `${n} file${n === 1 ? '' : 's'}${S.scan.folders.length === 1 ? ` in ${S.scan.folders[0].name}` : ''}`;
+}
+const scanKey = () => [S.path.trim(), S.to.join(','), S.recursive].join('|');
+async function runScan(target) {
+  S.scan = null; S.scanError = ''; S.scanKey = scanKey();
+  if (!S.path.trim()) { S.scanning = false; drawScan(target); return; }
+  S.scanning = true; drawScan(target);
+  try {
+    const key = S.scanKey;
+    const r = await api('/api/scan', {path: S.path, to: S.to, recursive: S.recursive});
+    if (key !== S.scanKey) return; // a newer scan is on its way
+    S.scan = r;
+    for (const f of r.folders) if (!S.notes[f.dir]) S.notes[f.dir] = {mode: f.found ? 'use' : 'here'};
+  } catch (err) { S.scanError = err.message; }
+  S.scanning = false;
+  drawScan(target);
+  refresh();
+}
+function drawScan(target) {
+  if (!target || !target.isConnected) return;
+  if (S.scanning) { target.replaceChildren(el('p', {class: 'small'}, el('span', {class: 'spin', 'aria-hidden': 'true'}), ' Looking for subtitle files…')); return; }
+  if (S.scanError) { target.replaceChildren(el('div', {class: 'note bad', role: 'alert', text: S.scanError})); return; }
+  if (!S.scan) { target.replaceChildren(); return; }
+  const files = S.scan.files;
+  if (!files.length) {
+    target.replaceChildren(el('div', {class: 'note warn', text: 'No subtitle files to translate here (.srt, .vtt, .ass, .ssa, .lrc). Files that are already translations are skipped.' + (S.recursive ? '' : ' Try “Include sub-folders”.')}));
+    return;
+  }
+  const finished = f => S.to.every(t => (f.done || []).includes(t));
+  const already = files.filter(finished).length;
+  const todo = files.length - already;
+  target.replaceChildren(
+    todo
+      ? el('div', {class: 'note ok', role: 'status', text: `${todo} file${todo === 1 ? '' : 's'} will be translated. The translations are saved next to them.`})
+      : el('div', {class: 'note warn', role: 'status', text: 'Every file here is already translated into the languages you chose.'}),
+    already ? el('p', {class: 'hint', text: `${already} already translated: skipped, unless you tick “Redo files that were already translated” in the Output step.`}) : null,
+    el('ul', {class: 'filelist'}, files.slice(0, 200).map(f => el('li', {},
+      el('span', {class: 'grow', text: S.scan.folders.length > 1 ? `${f.dir.split(/[\\/]/).pop()} / ${f.name}` : f.name}),
+      (f.done || []).length ? el('span', {class: 'badge ' + (finished(f) ? 'ok' : 'info'), style: 'margin:0', text: `done: ${f.done.map(langName).join(', ')}`}) : null))),
+  );
+}
+function renderFiles(box) {
+  const disk = el('div', {class: 'stack', hidden: S.source !== 'disk'});
+  const up = el('div', {class: 'stack', hidden: S.source !== 'upload'});
+  const pick = (v, title, text) => el('label', {class: 'choice'},
+    el('input', {type: 'radio', name: 'source', value: v, checked: S.source === v, onchange: () => { S.source = v; disk.hidden = v !== 'disk'; up.hidden = v !== 'upload'; refresh(); }}),
+    el('span', {class: 'c-title', text: title}), el('span', {class: 'c-text', text: text}));
+  box.append(el('div', {class: 'choices two', role: 'radiogroup', 'aria-label': 'Where are the subtitles?', style: 'margin-bottom:18px'},
+    pick('disk', 'A folder or file on this computer', 'Translations are saved next to the originals, and series notes are kept in the folder. Same as the terminal.'),
+    pick('upload', 'Upload files', 'Drop files on the page and download the translations when done.')), disk, up);
+
+  // on this computer
+  const result = el('div');
+  const pathInput = el('input', {type: 'text', id: 'pathInput', value: S.path, placeholder: 'C:\\Videos\\My Show\\Season 1', spellcheck: 'false', oninput: e => {
+    S.path = e.target.value; clearTimeout(scanTimer); scanTimer = setTimeout(() => runScan(result), 450); refresh();
+  }});
+  const browser = el('div', {class: 'browser', hidden: true});
+  const browseBtn = el('button', {type: 'button', class: 'ghost', 'aria-expanded': 'false', onclick: async () => {
+    if (!browser.hidden) { browser.hidden = true; browseBtn.setAttribute('aria-expanded', 'false'); return; }
+    browser.hidden = false; browseBtn.setAttribute('aria-expanded', 'true');
+    await openDir(S.path && !/\.(srt|vtt|ass|ssa|lrc)$/i.test(S.path) ? S.path : S.path.replace(/[\\/][^\\/]*$/, '') || meta.cwd);
+  }}, '📁 Browse…');
+  async function openDir(dir) {
+    browser.replaceChildren(el('p', {class: 'small', style: 'padding:10px'}, el('span', {class: 'spin'}), ' Loading…'));
+    let r;
+    try { r = await api('/api/browse', {dir}); } catch { r = await api('/api/browse', {dir: ''}); }
+    const usable = Boolean(r.dir);
+    browser.replaceChildren(
+      el('div', {class: 'bhead'},
+        el('button', {type: 'button', class: 'ghost small', disabled: r.parent === null, onclick: () => openDir(r.parent), 'aria-label': 'Up one folder'}, '↑ Up'),
+        el('span', {class: 'bpath', title: r.dir, text: r.dir || 'Choose a starting point'}),
+        usable ? el('button', {type: 'button', class: 'small', onclick: () => choose(r.dir)}, 'Use this folder') : null),
+      el('ul', {'aria-label': 'Folder contents'},
+        r.folders.map(f => el('li', {}, el('button', {type: 'button', onclick: () => openDir(f.path)}, el('span', {'aria-hidden': 'true', text: '📁'}), f.name))),
+        r.files.map(f => el('li', {}, el('button', {type: 'button', onclick: () => choose(f.path)}, el('span', {'aria-hidden': 'true', text: '🎞️'}), f.name, el('span', {class: 'muted', text: ' · choose this file'})))),
+        usable && !r.folders.length && !r.files.length ? el('li', {class: 'small', style: 'padding:8px 10px', text: 'Empty folder.'}) : null));
+  }
+  function choose(p) {
+    S.path = p; pathInput.value = p; browser.hidden = true; browseBtn.setAttribute('aria-expanded', 'false');
+    runScan(result); pathInput.focus();
+  }
+  disk.append(
+    el('div', {}, el('label', {class: 'field', for: 'pathInput', text: 'Folder or subtitle file'}),
+      el('div', {class: 'row'}, el('div', {class: 'grow'}, pathInput), browseBtn),
+      el('p', {class: 'hint', text: 'Paste a path, or use Browse. A folder translates every subtitle file in it, one per episode.'})),
+    browser,
+    el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.recursive, onchange: e => { S.recursive = e.target.checked; runScan(result); }}),
+      el('span', {}, el('b', {text: 'Include sub-folders'}), el('span', {class: 't', text: 'For a show folder with one folder per season.'}))),
+    result);
+  if (S.path && S.scanKey !== scanKey()) runScan(result); else drawScan(result);
+
+  // upload
+  const fileInput = el('input', {type: 'file', multiple: true, accept: '.srt,.vtt,.ass,.ssa,.lrc', hidden: true, onchange: e => addFiles(e.target.files)});
+  const list = el('ul', {class: 'filelist', hidden: true});
+  const drop = el('div', {class: 'drop', role: 'button', tabindex: '0', 'aria-label': 'Choose subtitle files to upload',
+    onclick: () => fileInput.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } }},
+    el('b', {text: 'Drop subtitle files here'}), 'or click to choose · .srt .vtt .ass .ssa .lrc · one file or a whole season');
+  for (const ev of ['dragover', 'dragenter']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); });
+  for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); });
+  drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+  function addFiles(fl) {
+    const add = [...fl].filter(f => /\.(srt|vtt|ass|ssa|lrc)$/i.test(f.name) && !S.uploads.some(u => u.name === f.name));
+    S.uploads.push(...add);
+    drawUploads(); refresh();
+    if (add.length) say(`${add.length} file${add.length > 1 ? 's' : ''} added`);
+  }
+  function drawUploads() {
+    list.hidden = !S.uploads.length;
+    list.replaceChildren(...S.uploads.map((f, i) => el('li', {}, el('span', {class: 'grow', text: f.name}),
+      el('button', {type: 'button', class: 'ghost small', 'aria-label': `Remove ${f.name}`, onclick: () => { S.uploads.splice(i, 1); drawUploads(); refresh(); }}, 'Remove'))));
+  }
+  up.append(drop, fileInput, list);
+  drawUploads();
+}
+
+// ---------- 6. about ----------
+function renderAbout(box) {
+  box.append(
+    el('h3', {text: 'Content type'}),
+    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': 'Content type'}, meta.genres.map(g => el('label', {},
+      el('input', {type: 'radio', name: 'genre', value: g, checked: S.genre === g, onchange: () => { S.genre = g; refresh(); }}), el('span', {text: g[0].toUpperCase() + g.slice(1)})))),
+    el('h3', {}, el('label', {for: 'desc', text: 'About this title (optional)'})),
+    el('textarea', {id: 'desc', value: S.description, placeholder: 'e.g. Police drama. Detective Sam Carter is a woman; her partner Riley is a man. Casual, sharp dialogue.', oninput: e => { S.description = e.target.value; }}),
+    el('p', {class: 'hint', text: 'Who the characters are and their gender matters most for languages such as Hebrew, where verbs change with the speaker.'}),
+    el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.analyze, onchange: e => { S.analyze = e.target.checked; }}),
+      el('span', {}, el('b', {text: 'Read the whole title first (recommended)'}), el('span', {class: 't', text: 'One extra request learns the characters, their gender and recurring terms, so names stay the same from start to finish.'}))),
+  );
+  if (S.source !== 'disk' || !S.scan || !S.scan.folders.length) return;
+  box.append(el('h3', {text: 'Series notes'}),
+    el('p', {class: 'hint', style: 'margin-top:-4px', text: 'Character names, genders and terms are kept in a small file, so every episode and every later run translates them the same way. You can edit the file by hand.'}));
+  for (const f of S.scan.folders) {
+    const choice = S.notes[f.dir] || (S.notes[f.dir] = {mode: f.found ? 'use' : 'here'});
+    const name = `notes-${f.dir}`;
+    const opt = (mode, title, text, extra) => el('label', {class: 'check'},
+      el('input', {type: 'radio', name, checked: choice.mode === mode, onchange: () => { choice.mode = mode; otherBox.hidden = mode !== 'other'; }}),
+      el('span', {}, el('b', {text: title}), text ? el('span', {class: 't path', text}) : null, extra || null));
+    const otherBox = el('input', {type: 'text', hidden: choice.mode !== 'other', value: choice.path || '', 'aria-label': 'Folder for the series notes', placeholder: 'Folder for the notes', oninput: e => { choice.path = e.target.value; }});
+    const legend = `“${f.name}” · ${f.count} file${f.count === 1 ? '' : 's'}`;
+    box.append(f.found
+      ? el('fieldset', {}, el('legend', {text: legend}),
+        el('p', {class: 'small', style: 'margin:0 0 4px'}, `Notes found (${f.counts.characters} characters, ${f.counts.terms} terms): `, el('span', {class: 'path', text: f.found})),
+        opt('use', 'Use them, and add what is new'), opt('fresh', 'Start over: replace them with what this run learns'), opt('none', 'Ignore them for this run'))
+      : el('fieldset', {}, el('legend', {text: legend}),
+        opt('here', 'This folder', f.here), opt('parent', 'Parent folder, shared by all seasons', f.parent),
+        opt('other', 'Another folder', '', otherBox), opt('none', 'Nowhere: do not keep notes')));
+  }
+}
+
+// ---------- 7. output ----------
+function outputSummary() {
+  const parts = [S.format ? S.format.toUpperCase() : 'Same format'];
+  if (S.bilingual) parts.push('bilingual');
+  if (S.rtlMarks) parts.push('RTL marks');
+  return parts.join(', ');
+}
+function renderOutput(box) {
+  const formats = [['', 'Same as input'], ['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS'], ['lrc', 'LRC']];
+  const firstBox = el('input', {type: 'checkbox', checked: S.originalFirst, disabled: !S.bilingual, onchange: e => { S.originalFirst = e.target.checked; }});
+  const rtl = S.to.some(c => meta.rtl.includes(c));
+  box.append(
+    el('h3', {text: 'File format'}),
+    el('div', {class: 'seg', role: 'radiogroup', 'aria-label': 'File format'}, formats.map(([v, t]) => el('label', {},
+      el('input', {type: 'radio', name: 'format', value: v, checked: S.format === v, onchange: () => { S.format = v; refresh(); }}), el('span', {text: t})))),
+    el('h3', {text: 'Options'}),
+    el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.bilingual, onchange: e => { S.bilingual = e.target.checked; firstBox.disabled = !S.bilingual; refresh(); }}),
+      el('span', {}, el('b', {text: 'Bilingual: translation and original together'}), el('span', {class: 't', text: 'For SRT and VTT input this makes a styled .ass file, with the original smaller underneath.'}))),
+    el('label', {class: 'check', style: 'padding-left:28px'}, firstBox, el('span', {}, el('b', {text: 'Original on top'}))),
+    el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.rtlMarks, onchange: e => { S.rtlMarks = e.target.checked; refresh(); }}),
+      el('span', {}, el('b', {text: 'Right-to-left punctuation fix'}), el('span', {class: 't', text: (rtl ? 'Recommended if a period or question mark shows on the wrong side in your player. ' : '') + 'Adds an invisible right-to-left mark to each line.'}))),
+    el('label', {class: 'check'}, el('input', {type: 'checkbox', checked: S.force, onchange: e => { S.force = e.target.checked; }}),
+      el('span', {}, el('b', {text: 'Redo files that were already translated'}), el('span', {class: 't', text: 'Otherwise files whose translation already exists are skipped.'}))),
+  );
+}
+
+// ---------- 8. review and run ----------
+function renderReview(box) {
+  if (S.job) return renderRun(box);
+  const rows = applicable().filter(i => STEPS[i].id !== 'review').map(i => [STEPS[i].title, STEPS[i].sum() || '—', i]);
+  box.append(
+    el('dl', {class: 'review'}, rows.map(([t, v, i]) => [el('dt', {text: t}), el('dd', {text: v}), el('dd', {}, el('button', {type: 'button', class: 'link', onclick: () => go(i), 'aria-label': `Change ${t}`}, 'Change'))])),
+    isLLM() ? el('p', {class: 'hint', text: 'You pay the provider for what is used. Progress is saved as it goes: if you stop, starting again continues where it left off.'}) : null,
+    el('div', {class: 'row'}, el('button', {type: 'button', class: 'big', id: 'start', onclick: start}, 'Translate ▶')),
+    el('div', {id: 'startError'}),
+  );
+}
+
+const b64 = buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+function download(name, content) {
+  const a = el('a', {href: URL.createObjectURL(new Blob([content], {type: 'text/plain;charset=utf-8'})), download: name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+async function start() {
+  for (const i of applicable()) {
+    const problem = STEPS[i].check();
+    if (problem) { go(i); $('why').textContent = problem; return; }
+  }
+  persist();
+  const btn = $('start');
+  btn.disabled = true;
+  btn.replaceChildren(el('span', {class: 'spin', 'aria-hidden': 'true'}), ' Starting…');
+  const disk = S.source === 'disk';
+  const body = {
+    paths: disk ? S.scan.files.map(f => f.path) : undefined,
+    notes: disk ? S.notes : undefined,
+    files: disk ? undefined : await Promise.all(S.uploads.map(async f => ({name: f.name, data: b64(await f.arrayBuffer())}))),
+    options: {
+      provider: S.provider, model: isLLM() ? S.model : undefined, apiKey: S.apiKey || undefined, url: S.url || undefined, rememberModel: isLLM() && S.remember,
+      to: S.to, from: S.from, genre: S.genre, description: S.description.trim(), analyze: S.analyze,
+      format: S.format, bilingual: S.bilingual, originalFirst: S.originalFirst, rtlMarks: S.rtlMarks, force: S.force,
+    },
+  };
+  try {
+    const {id} = await api('/api/translate', body);
+    S.job = {id, status: 'running', data: null};
+    if (isLLM() && S.remember) prov().remembered = S.model;
+    go(step, false);
+    poll();
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Translate ▶';
+    $('startError').replaceChildren(el('div', {class: 'note bad', role: 'alert', text: err.message}));
+  }
+}
+
+async function poll() {
+  if (!S.job) return;
+  try { S.job.data = await api(`/api/job/${S.job.id}`); } catch (err) { S.job.data = S.job.data || {files: []}; S.job.lost = err.message; S.job.status = 'done'; }
+  if (S.job.data.status && S.job.data.status !== 'running') {
+    S.job.status = S.job.data.status;
+    const bad = S.job.data.files.filter(f => f.error).length;
+    say(bad ? `Finished. ${bad} file${bad > 1 ? 's' : ''} had a problem.` : 'Translation finished.');
+  }
+  if (STEPS[step].id === 'review') { const body = $('panel').querySelector('.body'); body.replaceChildren(); renderRun(body); renderNav(); }
+  if (S.job.status === 'running') setTimeout(poll, 700);
+}
+
+const cost = (v, approx) => (v === null || v === undefined ? 'cost unknown' : (approx && v ? '~' : '') + (v === 0 ? 'free' : v < 0.01 ? '<$0.01' : `$${v.toFixed(2)}`));
+function renderRun(box) {
+  const job = S.job;
+  const d = job.data || {files: []};
+  const running = job.status === 'running';
+  const total = d.files.reduce((a, f) => {
+    for (const p of Object.values(f.progress || {})) { a.done += p.done; a.all += p.total; }
+    return a;
+  }, {done: 0, all: 0});
+  const doneFiles = d.files.filter(f => f.reports || f.error).length;
+  box.append(
+    el('p', {class: 'lead', style: 'margin-top:-12px', text: `${d.engine || ''}`}),
+    el('div', {class: 'row'},
+      el('div', {class: 'grow'},
+        el('div', {class: 'bar', role: 'progressbar', 'aria-label': 'Overall progress', 'aria-valuemin': '0', 'aria-valuemax': String(d.files.length || 1), 'aria-valuenow': String(doneFiles)},
+          (() => { const i = el('i'); i.style.width = `${d.files.length ? Math.round((doneFiles / d.files.length) * 100) : 0}%`; return i; })()),
+        el('span', {class: 'small', text: running ? `File ${Math.min(doneFiles + 1, d.files.length)} of ${d.files.length}…` : job.status === 'cancelled' ? 'Cancelled. Progress so far is saved; start again to continue.' : `Finished: ${d.files.length} file${d.files.length === 1 ? '' : 's'}.`})),
+      running ? el('button', {type: 'button', class: 'ghost', onclick: () => api(`/api/job/${job.id}/cancel`, {}).catch(() => {})}, 'Cancel') : null),
+    job.lost ? el('div', {class: 'note bad', text: `Lost contact with the translator: ${job.lost}. Is the terminal window still open?`}) : null,
+  );
+  for (const f of d.files) {
+    const card = el('div', {class: 'job'}, el('div', {class: 'jname', text: f.name}));
+    if (!f.reports && !f.error) {
+      const prog = Object.values(f.progress || {});
+      const done = prog.reduce((s, p) => s + p.done, 0), all = prog.reduce((s, p) => s + p.total, 0);
+      const i = el('i'); i.style.width = `${all ? (done / all) * 100 : 0}%`;
+      card.append(el('div', {class: 'bar', role: 'progressbar', 'aria-label': `${f.name} progress`, 'aria-valuemin': '0', 'aria-valuemax': String(all || 1), 'aria-valuenow': String(done)}, i),
+        el('div', {class: 'small', text: all ? `${done} / ${all} subtitles${f.note ? ' · ' + f.note : ''}` : running ? f.note || 'Waiting…' : ''}));
+    }
+    if (f.error) card.append(el('div', {class: 'err', role: 'alert', text: f.error}));
+    for (const r of f.reports || []) {
+      if (r.skipped) { card.append(el('div', {class: 'small', text: `${langName(r.to)}: skipped (${r.skipped})`})); continue; }
+      const bad = r.failed.length;
+      const bits = [`${r.cues} subtitles`];
+      if (r.fromCache) bits.push(`${r.fromCache} resumed`);
+      if (r.usage && r.usage.input) bits.push(`${r.usage.input.toLocaleString()} in / ${r.usage.output.toLocaleString()} out tokens · ${cost(r.cost, d.approx)}`);
+      if (r.flagged.length) bits.push(`${r.flagged.length} look suspect: #${r.flagged.slice(0, 8).map(i => i + 1).join(', #')}`);
+      if (bad) bits.push(`${bad} left untranslated${r.errors[0] ? ` (${r.errors[0].slice(0, 120)})` : ''}`);
+      const line = el('div', {class: 'res'}, el('span', {class: bad ? 'warn' : 'ok', text: `${bad ? '!' : '✓'} ${langName(r.to)}`}), el('span', {class: 'small', text: bits.join(' · ')}));
+      card.append(line);
+      if (d.onDisk) {
+        const w = (f.written || []).find(x => x.name === r.name);
+        if (w) card.append(outputActions(w.name, w.preview, null, w.path));
+      } else {
+        const out = (f.outputs || []).find(o => o.to === r.to);
+        if (out) card.append(outputActions(out.name, out.content.split('\n').slice(0, 30).join('\n'), out.content));
+      }
+    }
+    box.append(card);
+  }
+  if (running) return;
+  const uploads = d.files.flatMap(f => f.outputs || []);
+  box.append(
+    (d.notesSaved || []).length ? el('div', {class: 'note info'}, 'Series notes saved: ', ...d.notesSaved.map(p => el('span', {class: 'path', text: p + ' '})), el('br'), 'Edit this file to fix a name or a term once for the whole series.') : null,
+    el('div', {class: 'row', style: 'margin-top:18px'},
+      uploads.length > 1 ? el('button', {type: 'button', onclick: () => uploads.forEach((o, i) => setTimeout(() => download(o.name, o.content), i * 250))}, `Download all (${uploads.length})`) : null,
+      d.onDisk && d.files[0] && d.files[0].dir ? el('button', {type: 'button', class: 'ghost', onclick: () => api('/api/open-folder', {path: d.files[0].dir}).catch(() => {})}, 'Open the folder') : null,
+      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; S.scan = null; go(STEPS.findIndex(s => s.id === 'files')); }}, 'Translate more files'),
+      el('button', {type: 'button', class: 'ghost', onclick: () => { S.job = null; go(0); }}, 'Start over')),
+  );
+}
+function outputActions(name, previewText, content, file) {
+  const pre = el('pre', {hidden: true, text: previewText});
+  return el('div', {},
+    el('div', {class: 'res'},
+      file ? el('span', {class: 'small'}, 'Saved: ', el('span', {class: 'path', text: file})) : null,
+      content !== null && content !== undefined ? el('button', {type: 'button', class: 'small', onclick: () => download(name, content)}, `Download ${name}`) : null,
+      el('button', {type: 'button', class: 'ghost small', 'aria-expanded': 'false', onclick: e => { pre.hidden = !pre.hidden; e.target.setAttribute('aria-expanded', String(!pre.hidden)); }}, 'Preview')),
+    pre);
+}
+
+window.addEventListener('beforeunload', e => { if (S.job && S.job.status === 'running') { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- start ----------
+(async () => {
+  try {
+    meta = await api('/api/meta');
+  } catch (err) {
+    $('panel').replaceChildren(el('h2', {text: 'Cannot reach the translator'}), el('p', {class: 'lead', text: `${err.message}. Start it again with: node bin/srt-translate.js`}));
+    return;
+  }
+  const first = meta.providers.find(p => p.id === store.provider) ? store.provider : meta.defaults.provider;
+  selectProvider(first);
+  S.to = (store.to && store.to.length ? store.to : meta.defaults.to).filter(c => meta.languages[c] || c);
+  S.from = store.from || meta.defaults.from;
+  if (!store.genre) S.genre = meta.defaults.genre;
+  if (!S.path) S.path = meta.cwd;
+  go(0, false);
+})();
+</script>
+</body>
+</html>
