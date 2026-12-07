@@ -5,6 +5,22 @@ All notable changes to Claude-SRT-Subtitle-Translator will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0] - 2026-12-07
+
+### Added
+
+- Browser page: **Compare and edit** on each finished file shows the original and the translation side by side with every subtitle's time. It marks subtitles whose time differs from the original and lines that look wrong (empty, untranslated, letters from another alphabet), with a filter for only those. Any line can be edited and undone. Download the original, the translation, or the translation with your edits; the edited file keeps the translation's name and format, and only the edited subtitles change
+
+### Changed
+
+- Prices come from OpenRouter's public list first, Claude's included, so new prices need no update. The built-in Claude table is used when the list cannot be read, and Claude prices that match it are still shown as exact (no `~`)
+- README: documents every option, every `config.json` setting, the cache folder, the encodings read, provider aliases and the extra settings some providers need, and lists every file in the project
+- README: corrected what was wrong. OpenRouter prices are exact, not estimates. The terminal asks fewer questions than the page and in another order. Only lines that got no translation make the exit code 1. Long lines are split in two, not cut to 42 characters
+- The terminal no longer says the steps are the same as on the page
+- README screenshots in English only
+
+---
+
 ## [4.1.0] - 2026-12-07
 
 ### Added
@@ -12,14 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser page in six languages: English, Hebrew, Russian, Arabic, Spanish and French. It opens in the browser's language; the 🌐 menu at the top switches and remembers the choice
 - Hebrew and Arabic pages are laid out right to left. File names, paths, model names and code keep their own order inside them
 - Language names on the page come from the browser, in the page's language
-- Browser page: **Compare and edit** on each finished file shows the original and the translation side by side with every subtitle's time. It marks subtitles whose time differs from the original and lines that look wrong (empty, untranslated, letters from another alphabet), with a filter for only those. Any line can be edited and undone. Download the original, the translation, or the translation with your edits; the edited file keeps the translation's name and format, and only the edited subtitles change
-
-### Changed
-
-- README: documents every option, every `config.json` setting, the cache folder, the encodings read, provider aliases and the extra settings some providers need, and lists every file in the project
-- README: corrected what was wrong. OpenRouter prices are exact, not estimates. The terminal asks fewer questions than the page and in another order. Only lines that got no translation make the exit code 1. Long lines are split in two, not cut to 42 characters
-- The terminal no longer says the steps are the same as on the page
-- README screenshots in English only
 
 ### Fixed
 
@@ -231,6 +239,7 @@ await translateFolder(apiKey, folder, 'movie');
 
 ---
 
+[4.2.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.2.0
 [4.1.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.1.0
 [4.0.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/4.0.0
 [2.0.0]: https://github.com/lidormalich/Claude-SRT-Subtitle-Translator/releases/tag/2.0.0

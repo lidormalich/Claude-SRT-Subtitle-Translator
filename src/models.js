@@ -59,16 +59,10 @@ async function loadCatalog({cacheDir, maxAge = DAY, signal} = {}) {
 }
 
 /**
- * Price of `model` at `providerId`: [input, output] USD per million tokens, or null when unknown.
- * Order: config.json "pricing" > built-in table > free/local > public list (first-party providers and OpenRouter only;
- * other gateways set their own prices, so theirs stay unknown rather than guessed).
+ * The public list's price for `model` at `providerId`, or null. First-party providers and OpenRouter only:
+ * other gateways set their own prices, so theirs stay unknown rather than guessed.
  */
-function findPrice(catalog, providerId, model, custom) {
-  if (!model) return null;
-  if (custom && custom[model]) return custom[model];
-  if (PRICES[model]) return PRICES[model];
-  const def = PROVIDERS[providerId] || {};
-  if (def.free || /:free$/.test(model)) return [0, 0];
+function listedPrice(catalog, providerId, model) {
   if (!catalog) return null;
   if (providerId === 'openrouter') return catalog[model] ? catalog[model].price : null;
   const vendor = VENDOR[providerId];
@@ -89,14 +83,28 @@ function findPrice(catalog, providerId, model, custom) {
   return near || (newest ? newest.price : null);
 }
 
+const samePrice = (a, b) => Boolean(a && b) && a[0] === b[0] && a[1] === b[1];
+
 /**
- * True when the price comes from OpenRouter's public list for another provider, not from config.json, the built-in table
- * or a free engine: treat it as an estimate. For OpenRouter itself that list is what it bills, so it is exact.
+ * Price of `model` at `providerId`: {price: [input, output] USD per million tokens, or null when unknown; approx}.
+ * Order: config.json "pricing" > free/local > the public list > the built-in table. The list is read live, so new
+ * models and new prices need no update here; the table is for when the list cannot be read.
+ * approx: the price is OpenRouter's figure for another provider, which that provider may bill differently. Not when
+ * the built-in table agrees with it, and not for OpenRouter itself, whose list is what it bills.
  */
-function isEstimate(providerId, model, custom) {
+function priceInfo(catalog, providerId, model, custom) {
+  if (!model) return {price: null, approx: false};
+  if (custom && custom[model]) return {price: custom[model], approx: false};
   const def = PROVIDERS[providerId] || {};
-  return !(providerId === 'openrouter' || (custom && custom[model]) || PRICES[model] || def.free || /:free$/.test(String(model)));
+  if (def.free || /:free$/.test(model)) return {price: [0, 0], approx: false};
+  const listed = listedPrice(catalog, providerId, model);
+  const known = PRICES[model] || null;
+  if (listed) return {price: listed, approx: providerId !== 'openrouter' && !samePrice(listed, known)};
+  return {price: known, approx: false};
 }
+
+/** Price of `model` at `providerId`, or null when unknown. See priceInfo. */
+const findPrice = (catalog, providerId, model, custom) => priceInfo(catalog, providerId, model, custom).price;
 
 function modelsUrl(def, url) {
   const u = String(url || def.endpoint || '').replace(/\/+$/, '');
@@ -165,7 +173,8 @@ async function listModels(providerId, {env = process.env, apiKey, url, pricing, 
   for (const r of rows) {
     if (seen.has(r.id) || (NOT_CHAT.test(r.id) && r.id !== def.model)) continue;
     seen.add(r.id);
-    models.push({id: r.id, name: r.name && r.name !== r.id ? r.name : null, created: r.created || 0, price: findPrice(catalog, id, r.id, pricing), approx: isEstimate(id, r.id, pricing), isDefault: r.id === def.model});
+    const {price, approx} = priceInfo(catalog, id, r.id, pricing);
+    models.push({id: r.id, name: r.name && r.name !== r.id ? r.name : null, created: r.created || 0, price, approx, isDefault: r.id === def.model});
   }
   // The provider's default first, then the newest.
   models.sort((a, b) => (b.isDefault - a.isDefault) || (b.created - a.created));
@@ -174,4 +183,4 @@ async function listModels(providerId, {env = process.env, apiKey, url, pricing, 
 
 const formatPrice = (p, approx) => (!p ? 'price unknown' : p[0] === 0 && p[1] === 0 ? 'free' : `${approx ? '~' : ''}$${+p[0].toFixed(3)} in / $${+p[1].toFixed(3)} out per 1M tokens`);
 
-module.exports = {listModels, loadCatalog, findPrice, isEstimate, formatPrice, modelsUrl, VENDOR};
+module.exports = {listModels, loadCatalog, findPrice, priceInfo, formatPrice, modelsUrl, VENDOR};

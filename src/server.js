@@ -16,7 +16,7 @@ const {validateDocs} = require('./validate');
 const {FORMATS} = formats;
 const {normalizeLang, LANGUAGES, isRTL} = require('./languages');
 const {GENRES} = require('./prompt');
-const {listModels, formatPrice, loadCatalog, findPrice, isEstimate} = require('./models');
+const {listModels, formatPrice, loadCatalog, priceInfo} = require('./models');
 const {NOTES_FILE, findNotes, notesPath, loadNotes, countNotes, saveNotes} = require('./series');
 const {rememberModel} = require('./config');
 
@@ -256,9 +256,11 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
         const primary = chain[0];
         const llm = primary.kind === 'llm';
         const pricing = {...(settings.pricing || {})};
+        let approx = false;
         if (llm) {
-          const price = findPrice(await loadCatalog(), primary.id, primary.model, pricing);
-          if (price) pricing[primary.model] = price;
+          const found = priceInfo(await loadCatalog(), primary.id, primary.model, pricing);
+          if (found.price) pricing[primary.model] = found.price;
+          approx = found.approx;
           if (o.rememberModel && remembered[primary.id] !== primary.model) {
             try { rememberModel(primary.id, primary.model, configFile); remembered[primary.id] = primary.model; } catch { /* not worth failing the job for */ }
           }
@@ -282,7 +284,7 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
           // Dropped files, kept for the compare view and the original's download. Never sent with the progress.
           sources: onDisk ? [] : inputs.map(f => Buffer.from(String(f.data || ''), 'base64')),
           engine: `${primary.label}${primary.model ? ` (${primary.model})` : ''}`,
-          approx: llm && isEstimate(primary.id, primary.model, settings.pricing),
+          approx,
           files: inputs.map(f => ({name: f.name, path: f.path || null, dir: f.path ? path.dirname(f.path) : null, progress: {}, note: '', reports: null, outputs: [], written: [], error: null})),
         };
         jobs.set(id, job);

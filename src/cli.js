@@ -13,7 +13,7 @@ const formats = require('./formats');
 const {validateDocs} = require('./validate');
 const {GENRES} = require('./prompt');
 const {formatUSD} = require('./cost');
-const {listModels, loadCatalog, findPrice, isEstimate, formatPrice} = require('./models');
+const {listModels, loadCatalog, priceInfo, formatPrice} = require('./models');
 const {NOTES_FILE, findNotes, notesPath, loadNotes, countNotes, saveNotes} = require('./series');
 const pkg = require('../package.json');
 
@@ -349,7 +349,6 @@ async function chooseModel(opts, settings, env, prompter, always) {
   console.log(bold(`Which ${def.label} model?`));
   const picked = await pickFromList(prompter, models, preset || def.model);
   opts.model = picked.id;
-  if (picked.price) opts.price = picked.price;
   if (/^y/i.test(await prompter.ask(`Use ${picked.id} with ${def.label} from now on, without asking? [Y/n]: `, 'y'))) {
     try {
       const file = rememberModel(id, picked.id, opts.config);
@@ -360,13 +359,13 @@ async function chooseModel(opts, settings, env, prompter, always) {
   }
 }
 
-/** Price table for this run: config.json "pricing", plus the price found for the chosen model. */
-async function runPricing(primary, opts, settings) {
+/** Price table for this run: config.json "pricing", plus the price found for the chosen model, and whether that is an estimate. */
+async function runPricing(primary, settings) {
   const pricing = {...(settings.pricing || {})};
-  if (primary.kind !== 'llm') return pricing;
-  const price = opts.price || findPrice(null, primary.id, primary.model, pricing) || findPrice(await loadCatalog(), primary.id, primary.model, pricing);
+  if (primary.kind !== 'llm') return {pricing, approx: false};
+  const {price, approx} = priceInfo(await loadCatalog(), primary.id, primary.model, pricing);
   if (price) pricing[primary.model] = price;
-  return pricing;
+  return {pricing, approx};
 }
 
 async function printModels(opts, settings, env) {
@@ -528,8 +527,8 @@ async function main(argv = process.argv.slice(2)) {
   if (canAsk) await chooseModel(opts, settings, env, prompter, menu || opts['choose-model']);
   const chain = buildChain(opts, settings, env);
   const primary = chain[0];
-  const pricing = await runPricing(primary, opts, settings);
-  approxCost = primary.kind === 'llm' && isEstimate(primary.id, primary.model, settings.pricing);
+  const {pricing, approx} = await runPricing(primary, settings);
+  approxCost = approx;
   const notes = await seriesNotes(files, targets, chain, opts, settings, canAsk && !opts['dry-run'] ? prompter : null);
   prompter.close();
   let instructions = opts.instructions || settings.instructions;
