@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Windows needs CRLF in batch files; the shell scripts must keep LF to run on macOS and Linux.
+*.bat     text eol=crlf
+*.sh      text eol=lf
+*.command text eol=lf
+*.png     binary

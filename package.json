@@ -1,0 +1,43 @@
+{
+  "name": "srt-translator",
+  "version": "4.0.0",
+  "description": "Translate SRT/VTT/ASS/LRC subtitles with Claude, ChatGPT, Gemini, 30+ other LLM APIs, or free engines",
+  "main": "src/index.js",
+  "bin": {
+    "srt-translate": "bin/srt-translate.js"
+  },
+  "scripts": {
+    "start": "node bin/srt-translate.js",
+    "ui": "node bin/srt-translate.js ui",
+    "cli": "node bin/srt-translate.js cli",
+    "test": "node --test"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "translator.js",
+    "start.bat",
+    "start.sh",
+    "start.command"
+  ],
+  "keywords": [
+    "srt",
+    "vtt",
+    "ass",
+    "subtitles",
+    "translation",
+    "claude",
+    "openai",
+    "gemini",
+    "llm",
+    "hebrew"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
