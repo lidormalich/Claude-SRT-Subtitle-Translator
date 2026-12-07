@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- README: documents every option, every `config.json` setting, the cache folder, the encodings read, provider aliases and the extra settings some providers need, and lists every file in the project
+- README: corrected what was wrong. OpenRouter prices are exact, not estimates. The terminal asks fewer questions than the page and in another order. Only lines that got no translation make the exit code 1. Long lines are split in two, not cut to 42 characters
+- The terminal no longer says the steps are the same as on the page
+- README screenshots in English only
+
 ---
 
 ## [4.1.0] - 2026-12-07

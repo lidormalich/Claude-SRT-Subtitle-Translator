@@ -494,7 +494,7 @@ async function main(argv = process.argv.slice(2)) {
     if (!Prompter.enabled || opts.yes) throw new UsageError('No input files. Run with --help for usage.');
     console.log(bold('\n🎬 Subtitle translator'));
     if (!terminalOnly) {
-      console.log('\nHow would you like to work? The steps are the same in both.');
+      console.log('\nHow would you like to work?');
       const where = await prompter.choose('Choice', [
         `In the browser ${dim('(recommended: a page that opens on this computer, easier to use)')}`,
         'Here in the terminal',

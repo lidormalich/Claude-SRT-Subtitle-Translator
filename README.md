@@ -1,9 +1,10 @@
 # 🎬 Subtitle Translator
 
-Translate subtitles with Claude, ChatGPT, Gemini, 30+ other LLM APIs, or a free engine that needs no key. Built with Hebrew in mind, works for any language pair.
+Translate subtitles with Claude, ChatGPT, Gemini, 26 other LLM services, DeepL and other machine translation, or a free engine that needs no key. Built with Hebrew in mind, works for any language pair.
 
 - **Formats:** `.srt`, `.vtt`, `.ass`/`.ssa`, `.lrc`
 - **Timing is never touched:** only dialogue text is sent to the engine; numbering, timestamps, styles and headers stay on your machine and are put back afterwards
+- **Any encoding in:** UTF-8, UTF-16, the Windows code pages for Hebrew, Arabic, Russian, Greek, Turkish and Central and Western Europe, GBK, Big5, Shift-JIS and EUC-KR are detected (`--encoding` forces one). Output is always UTF-8
 - **Zero dependencies:** Node.js 20.3+ and nothing else
 
 ![The browser page, first step: choosing the engine that translates](docs/screenshots/engine.png)
@@ -21,38 +22,42 @@ Translate subtitles with Claude, ChatGPT, Gemini, 30+ other LLM APIs, or a free 
 | Linux | `./start.sh` |
 | Any system, from a terminal | `npm start` |
 
-It asks whether to work in the browser or here in the terminal, then guides you through the same steps either way. `npm run ui` opens the browser page directly and `npm run cli` stays in the terminal, without asking.
+It asks whether to work in the browser or here in the terminal, then guides you through the questions either way. `npm run ui` opens the browser page directly and `npm run cli` stays in the terminal, without asking.
 
 From a terminal you can also skip the questions:
 
 ```bash
-node bin/srt-translate.js movie.srt --to he                 # free, no key, a few seconds
+node bin/srt-translate.js movie.srt --to he                 # free Google engine, a few seconds
 node bin/srt-translate.js movie.srt --to he -p anthropic    # Claude
 node bin/srt-translate.js "D:\Shows\My Show" --to he        # every subtitle in a folder
 ```
 
-Output lands next to the input as `movie.he.srt`, the naming Plex, Jellyfin, Kodi and VLC pick up automatically. Run `npm link` once if you prefer typing `srt-translate` from anywhere.
+Without `-p`, the engine is the `"provider"` in `config.json`, else Claude when a Claude key is set, else the free Google engine. Add `-p gtx` to stay free when you have a Claude key.
+
+Output lands next to the input as `movie.he.srt`, the naming Plex, Jellyfin, Kodi and VLC pick up automatically. An English tag on the source (or the `--from` language's) is dropped, so `movie.en.srt` also becomes `movie.he.srt`. In a folder, earlier translations are not taken as sources, and when a title exists in several languages the untagged or English file is the one translated. Run `npm link` once if you prefer typing `srt-translate` from anywhere.
 
 ## Two ways to work: browser or terminal
 
 Run the tool with no files and it asks first:
 
 ```text
-How would you like to work? The steps are the same in both.
+How would you like to work?
   1. In the browser (recommended: a page that opens on this computer, easier to use)
   2. Here in the terminal
 ```
 
-Both take you through the same steps, in the same order, and give the same result:
+Both give the same result. The page takes you through eight steps:
 
 1. **Engine:** a free one, or an AI model.
 2. **API key:** only if the engine needs one and none is set yet.
 3. **Model:** the provider's current models with their prices (AI engines only).
-4. **Languages:** one or more to translate into.
-5. **Files:** a subtitle file or a whole folder.
-6. **About the title:** content type, a line about the characters, and where to keep the series notes (AI engines only).
-7. **Output:** format, bilingual, right-to-left punctuation fix.
+4. **Languages:** one or more to translate into, and the source language (detected unless you pick it).
+5. **Files:** a subtitle file or a whole folder, with or without its sub-folders.
+6. **About the title:** content type, a line about the characters, whether to read the whole title first, and where to keep the series notes (AI engines only).
+7. **Output:** format, bilingual, right-to-left punctuation fix, and whether to redo files already translated.
 8. **Translate:** progress for every file, then where each translation was saved.
+
+The terminal asks the main questions one after another: engine, key, languages, file or folder, content type and a line about the title, then the model and where to keep the series notes. The rest are flags there: the source language (`--from`), sub-folders (`-r`), reading the whole title first (`--no-analyze` to skip it), redoing finished files (`--force`), and the [output options](#output-options).
 
 The browser page adds what a terminal cannot: engine cards with their key status, a searchable model list with an estimated cost per film, a folder browser, a preview of each translated file, and a button that opens the folder. It works in light and dark mode, on a narrow window, and with the keyboard alone.
 
@@ -69,10 +74,9 @@ On the page you can also drop files instead of choosing a folder; the translatio
 
 The page is in English, Hebrew, Russian, Arabic, Spanish or French. It opens in your browser's language; the 🌐 menu at the top switches and remembers the choice. Hebrew and Arabic are laid out right to left. The terminal steps are in English.
 
-
 The page runs on your own computer (`http://localhost:3210`, or the next free port): keep the terminal window open while you use it, and press Ctrl+C there to stop. It answers only its own page, so other websites cannot reach it, because it can read your subtitle folders and use the API keys on your machine. Keys typed on the page can be remembered in that browser; keys in `.env` work for both.
 
-`srt-translate ui` opens the page directly and `srt-translate cli` goes straight to the terminal steps. With `ui`, add `--no-open` to start the page without opening a browser, and `--port <n>` to choose the port. `-y` or a script run with no terminal never asks anything.
+`srt-translate ui` (or `serve`) opens the page directly and `srt-translate cli` goes straight to the terminal steps. With `ui`, add `--no-open` to start the page without opening a browser, and `--port <n>` to choose the port. `-y` or a script run with no terminal never asks anything.
 
 ## Choosing an engine
 
@@ -89,6 +93,10 @@ The page runs on your own computer (`http://localhost:3210`, or the next free po
 - **Machine translation:** `google`, `deepl`, `azure`, `qwen-mt`
 - **LLMs:** `anthropic`, `openai`, `gemini`, `deepseek`, `mistral`, `grok`, `cohere`, `perplexity`, `qwen`, `moonshot`, `doubao`, `mimo`, `zhipu`, `minimax`, `stepfun`, `qianfan`, `hunyuan`, `yandex`
 - **Gateways:** `openrouter`, `groq`, `cerebras`, `nvidia`, `github`, `siliconflow`, `opencode`, `atlascloud`, `together`, `fireworks`, `azureopenai`
+
+Common names work too: `claude`, `chatgpt` or `gpt`, `xai`, `kimi`, `glm`, `ernie`, `bing` (Edge) and `microsoft` (Azure Translator). `-p <id>:<model>` names the model in the same breath, also in `--fallback`.
+
+A few need one more setting: Azure OpenAI the address of your deployment (`AZURE_OPENAI_URL` or `--url`), YandexGPT your folder id (`YANDEX_FOLDER_ID`), and Azure Translator usually its region (`AZURE_TRANSLATOR_REGION`). A DeepL Free key (ending in `:fx`) goes to DeepL's free API by itself. `--url` also sends any other provider to a different address.
 
 Machine translation is fast and free or cheap but reads flat. An LLM costs per token and understands the scene: who is speaking, to whom, and in what tone. That matters most in languages that mark gender, such as Hebrew.
 
@@ -131,7 +139,7 @@ For Claude you can also sign in with the Anthropic CLI instead of creating a key
 srt-translate movie.srt --to he -p gemini --fallback openrouter,gtx
 ```
 
-Each batch goes to the first engine; if it errors out, refuses the content, or returns unusable lines, only those lines go to the next one. A wrong key or model name stops the run immediately with the provider's message, and a run in which nothing was translated writes no file.
+Each batch goes to the first engine; if it errors out, refuses the content, or returns unusable lines, only those lines go to the next one. Rate limits, timeouts and server errors are first retried up to four times, with growing waits. When no engine is left to try, a wrong key or model name stops the run with the provider's message, and a run in which nothing was translated writes no file. Without `--fallback`, `gtx` and `edge` fall back to each other, and other engines have no fallback.
 
 ### Choosing a model
 
@@ -151,10 +159,10 @@ The live list needs the provider's key, because that is how a provider says whic
 
 ## What makes the LLM translation good
 
-1. **Reads the whole title first.** One request learns the plot, the characters and their gender, and recurring names and terms. That brief goes into every later request, so names are spelled the same from start to finish and verbs agree with the speaker. Skip it with `--no-analyze`.
+1. **Reads the whole title first.** One request learns the plot, the characters and their gender, and recurring names and terms. That brief goes into every later request, so names are spelled the same from start to finish and verbs agree with the speaker. It runs on files of 40 lines or more; skip it with `--no-analyze`.
 2. **Translates scene by scene.** Batches are cut where the dialogue pauses, and each one is sent with the lines before it (with their translation) and after it.
 3. **Cannot go out of sync.** Every line travels with an id. A line that comes back missing, merged, empty, still in the source language, or in the wrong alphabet is asked for again on its own; the rest of the batch is kept.
-4. **Tells you what it could not do.** Lines that stay untranslated or look suspect are listed by number, and the exit code is non-zero.
+4. **Tells you what it could not do.** Lines that got no translation, and lines kept although they still look wrong, are listed by number. If any line got no translation, the exit code is 1.
 
 Help it with what you know:
 
@@ -162,6 +170,8 @@ Help it with what you know:
 srt-translate s01/ --to he -p anthropic --genre series \
   --description "Police drama. Detective Sam Carter is a woman; her partner Riley is a man."
 ```
+
+The content types are `movie` (the default), `series`, `documentary`, `animation`, `comedy` and `action`. `--instructions "Address the viewer formally"` adds a rule of your own; `--instructions @rules.txt` reads it from a file. `--batch-size` (30 subtitles per request), `--context` (8 earlier subtitles shown with each request) and `--concurrency` (3 requests at a time) tune the requests.
 
 ### Series notes: one file per series, in its own folder
 
@@ -178,28 +188,32 @@ What the tool learns about a title (character names and their gender, fixed term
 srt-translate movie.srt --to he,ru              # several languages in one run
 srt-translate movie.srt --to he --bilingual     # movie.he.bilingual.ass, translation + original, styled
 srt-translate movie.srt --to he --bilingual --bilingual-format srt
+srt-translate movie.srt --to he --bilingual --original-first   # original above the translation
 srt-translate movie.vtt --to he --format srt    # convert while translating
 srt-translate movie.srt --to he --rtl-marks     # fixes misplaced punctuation on players with weak RTL support
-srt-translate movie.srt --extract               # dialogue as plain text, no translation
+srt-translate movie.srt --to he -o translated/  # write into another folder
+srt-translate movie.srt --extract               # dialogue as plain text (movie.txt), no translation
 ```
 
-Long lines are re-wrapped to two balanced lines of at most 42 characters (`--max-line-length`, `--no-wrap`). Position tags such as `{\an8}`, italics, dialogue dashes and ♪ are preserved.
+A line longer than 42 characters is re-wrapped into two balanced lines (`--max-line-length` sets the limit, `--no-wrap` turns this off); lines with dialogue dashes are left as they are. Position tags such as `{\an8}`, italics, dialogue dashes and ♪ are preserved. An `.ssa` file is written as `.ass`.
 
 ## Cost, resuming, checking
 
 ```bash
-srt-translate season1/ --to he -p anthropic --dry-run    # counts and estimated cost; calls nothing
+srt-translate season1/ --to he -p anthropic --dry-run    # counts and estimated cost; sends no subtitle text
 ```
 
 Token use and cost are printed after every file. Prices are looked up automatically, in USD per million tokens:
 
 - **Claude:** built in.
-- **Other first-party providers (OpenAI, Gemini, DeepSeek, Mistral, Grok, ...) and OpenRouter:** taken from OpenRouter's public model list, refreshed once a day, no key needed. These are shown with a `~` because they are estimates: OpenRouter's figure is usually the provider's list price, but a provider can bill differently (DeepSeek, for one, charges more at peak hours). Set `SRT_TRANSLATE_OFFLINE=1` to never fetch the list.
+- **OpenRouter:** its own public price list, which is what it bills.
+- **Other first-party providers (OpenAI, Gemini, DeepSeek, Mistral, Grok, ...):** taken from the same OpenRouter list, refreshed once a day, no key needed. These are shown with a `~` because they are estimates: OpenRouter's figure is usually the provider's list price, but a provider can bill differently (DeepSeek, for one, charges more at peak hours).
+- **Free engines and models whose name ends in `:free`:** free.
 - **Other gateways (Groq, Cerebras, Together, ...):** they set their own rates, so cost shows as unknown rather than a guess.
 
-To override any of them, add the real price under `"pricing"` in `config.json`. The token counts are always the provider's own numbers; your provider's dashboard is the final word on what you were billed. On Claude the shared instructions are cached between requests, and reasoning effort defaults to `low`, which is plenty for translation.
+To override any of them, add the real price under `"pricing"` in `config.json`. Set `SRT_TRANSLATE_OFFLINE=1` to never fetch the list. The token counts are always the provider's own numbers; your provider's dashboard is the final word on what you were billed. On Claude the shared instructions are cached between requests, and reasoning effort defaults to `low`, which is plenty for translation; `--effort medium` or `high` asks for more on the models that support it (Claude, OpenAI-compatible reasoning models, Gemini). `--temperature` is sent only when you set it, and never to Claude, whose current models reject it.
 
-Every translated line is saved as it arrives. After Ctrl-C, a rate limit, or a crash, run the same command again and it continues where it stopped. Files whose output already exists, or that are already in the target language, are skipped unless you pass `--force`.
+Each batch is saved as soon as it comes back. After Ctrl-C, a rate limit, or a crash, run the same command again and it continues where it stopped, paying only for what is still missing. The saved work is kept in `%LOCALAPPDATA%\srt-translate` on Windows and `~/.cache/srt-translate` elsewhere (`SRT_TRANSLATE_CACHE` moves it, `--no-cache` skips it). Files whose output already exists, or that are already in the target language, are skipped unless you pass `--force`.
 
 Check or repair any translated file, including ones made by other tools:
 
@@ -207,6 +221,8 @@ Check or repair any translated file, including ones made by other tools:
 srt-translate validate movie.srt movie.he.srt --to he          # timing drift, missing or untranslated lines, wrong script
 srt-translate validate movie.srt movie.he.srt --to he --fix -p anthropic   # re-translate only the bad lines
 ```
+
+`--fix` needs both files to have the same number of subtitles. It takes the timing from the source and keeps the previous translation as `movie.he.srt.bak`.
 
 ## config.json
 
@@ -223,23 +239,63 @@ srt-translate validate movie.srt movie.he.srt --to he --fix -p anthropic   # re-
 }
 ```
 
+It is read from the folder you run from and from the tool's own folder; the first wins, and `--config <file>` uses another file. Flags on the command line win over it. Every setting is optional:
+
+| Setting | Same as |
+|---|---|
+| `provider`, `model` | `-p`, `-m` |
+| `models` | the model remembered for each provider |
+| `url`, `effort`, `fallback` | `--url`, `--effort`, `--fallback` (a list) |
+| `to`, `from` | `--to` (a code, or a list such as `["he", "ru"]`), `--from` |
+| `genre`, `description`, `instructions` | `--genre`, `--description`, `--instructions` |
+| `analyze` | `false` is `--no-analyze` |
+| `glossary` | `--glossary` (a folder or file), or `false` for `--no-glossary` |
+| `batchSize`, `context`, `concurrency` | `--batch-size`, `--context`, `--concurrency` |
+| `maxLineLength`, `rtlMarks` | `--max-line-length`, `--rtl-marks` |
+| `pricing` | your own prices, `{"model": [input, output]}` in USD per million tokens |
+| `ANTHROPIC_API_KEY` and any other key | the key, under its variable name |
+
+The browser page takes `provider`, `models`, `to`, `from`, `genre`, `pricing` and the keys from it; everything else is chosen on the page.
+
+## All options
+
+`srt-translate --help` prints every option with its default. Those not shown above:
+
+| Option | Does |
+|---|---|
+| `-i, --input <path>` | a file or folder, like a bare argument (repeatable) |
+| `--encoding <name>` | read the input in this encoding instead of detecting it |
+| `--log-raw <file>` | append every raw model response to a file, for debugging |
+| `--list-languages` | the language codes and names; any other code is passed to the engine as it is |
+| `-y, --yes` | ask nothing and take the defaults, as when not run in a terminal |
+| `-h, --help`, `-v, --version` | help, version |
+
+Language names work as well as codes (`--to hebrew`, `--to iw`). Exit codes: 0 done, 1 some lines or files failed, 2 wrong usage, 130 cancelled.
+
+Environment variables besides the keys: `SRT_TRANSLATE_OFFLINE=1` never fetches the public price list, `SRT_TRANSLATE_CACHE` moves the saved work, `SRT_TRANSLATE_INTERACTIVE=1` asks the questions even without a terminal (answers can be piped in), and `NO_COLOR` turns off colours.
+
 ## Use as a library
 
 ```js
 const {translateFile, createProvider, loadConfig} = require('./src');
 
-const {env} = loadConfig();
-const chain = [createProvider('openai', {env}), createProvider('gtx')];
-const result = await translateFile('movie.srt', {to: ['he'], chain, genre: 'movie'});
-console.log(result.written, result.reports);
+(async () => {
+  const {env} = loadConfig();
+  const chain = [createProvider('openai', {env}), createProvider('gtx')];
+  const result = await translateFile('movie.srt', {to: ['he'], chain, genre: 'movie'});
+  console.log(result.written, result.reports);
+})();
 ```
+
+`require('./src')` also gives `translateContent` (a subtitle held in memory), `collectInputs`, `translateTexts`, `analyze`, `listProviders`, `listModels`, `findPrice`, `formats` (parse, write, convert), `decodeBuffer`, `validateDocs` and `series` (the notes files).
 
 `node translator.js` and its `translateFile(apiKey, path, context)` / `translateFolder(...)` exports still work as in v3 (Claude, to Hebrew).
 
 ## Upgrading from v3
 
-- Output is `movie.he.srt` instead of `movie.HEBREW.srt`. Old outputs are still recognised and not re-translated.
+- Output is `movie.he.srt` instead of `movie.HEBREW.srt`. Old outputs such as `movie.HEBREW.srt` are recognised in a folder and not taken as sources.
 - The standard / optimized / AUTO modes are gone: choose the model directly with `-p` and `-m`.
+- A v3 `config.json` or `translator_config.json` still works: `api_key` is the Claude key, `target_language` is `to`, and `mode` is ignored.
 - `translator-optimized.js` was removed. It called a model that does not exist and dropped short and repeated subtitles from the output.
 - Node.js 20.3 or newer is required.
 
@@ -249,7 +305,7 @@ console.log(result.written, result.reports);
 npm test     # 43 tests, no network
 ```
 
-The tests cover the parsers, encodings, validation, the pipeline against misbehaving fake models, price lookup, series notes, the browser-or-terminal question, and the real command line and browser page's server run end to end against a fake provider on localhost.
+The tests cover the parsers, encodings, validation, the pipeline against misbehaving fake models, price lookup, series notes, the browser-or-terminal question, the page's texts in every language, and the real command line and browser page's server run end to end against a fake provider on localhost.
 
 ### What has been checked against real services
 
@@ -258,14 +314,37 @@ The tests cover the parsers, encodings, validation, the pipeline against misbeha
 | `gtx` and `edge` translating to Hebrew, Russian and Arabic | Real translations through Claude, OpenAI, Gemini or any other keyed provider: they are tested against a fake server only |
 | SRT, VTT, ASS and LRC round trips, bilingual output, conversion, `validate --fix`, Windows-1255 input | The page opening your browser by itself: checked with `--no-open` only |
 | OpenRouter's public model and price list | |
-| The browser page in Edge: every step, a wrong key flagged on the model step, a real run that saved two episodes, light and dark mode, phone width | |
+| The browser page in Edge: every step, a wrong key flagged on the model step, a real run that saved two episodes, light and dark mode, phone width | The page at phone width in Hebrew and Arabic |
+| Every step of the page in all six page languages: no errors and no missing texts | |
 | Every provider's endpoint answers and rejects an invalid key, except `github`, whose reply to an invalid key was not conclusive | The keyed machine-translation services (DeepL, Google Cloud, Azure) |
 
 If a provider rejects a request, the run stops with the provider's own message; please open an issue with it.
 
-Layout: `src/formats.js` (parse/write), `src/encoding.js`, `src/providers/` (registry and engines), `src/pipeline.js` (batching, context, retries, fallback), `src/validate.js`, `src/translate.js` (files), `src/models.js` (live model lists and prices), `src/series.js` (series notes), `src/cli.js`, `src/server.js` + `web/` (the page, and `web/i18n.js` with its texts in every page language; `test/i18n.test.js` checks that each language has every text with the same placeholders).
+### Layout
 
-To add an OpenAI-compatible provider, add one line to `src/providers/registry.js`.
+| Path | What it holds |
+|---|---|
+| `start.bat`, `start.command`, `start.sh` | the double-click starters for Windows, macOS and Linux |
+| `bin/srt-translate.js` | the command; checks the Node.js version, then runs `src/cli.js` |
+| `translator.js` | the v3 entry point and exports, kept for old scripts |
+| `src/cli.js` | options, the terminal questions, progress and the summary |
+| `src/server.js` | the local server behind the browser page |
+| `web/index.html`, `web/i18n.js` | the page, and its texts in every page language |
+| `src/translate.js` | files and folders: what to translate, output names, writing |
+| `src/pipeline.js` | batching, context, retries, fallback and the read-the-whole-title pass |
+| `src/prompt.js` | the instructions sent to the model and reading its reply |
+| `src/validate.js` | checks on each translated line, re-wrapping, RTL marks, `validate` |
+| `src/formats.js`, `src/encoding.js` | reading and writing SRT, VTT, ASS and LRC; detecting the encoding |
+| `src/providers/` | the engine list (`registry.js`), LLM calls (`llm.js`), machine translation (`mt.js`) |
+| `src/models.js`, `src/cost.js` | live model lists, prices and cost |
+| `src/series.js` | the series notes files |
+| `src/config.js`, `src/cache.js` | keys and settings; the saved work that makes resuming possible |
+| `src/languages.js`, `src/http.js`, `src/index.js` | language codes and scripts; requests and retries; the library exports |
+| `test/` | the tests; `test/i18n.test.js` checks that each page language has every text with the same placeholders |
+| `docs/screenshots/` | the pictures in this README |
+| `.env.example` | a template for your keys |
+
+To add a provider, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits and license
 
