@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {parse, serialize, detectFormat, extractText} = require('../src/formats');
+const {parse, serialize, withEdits, detectFormat, extractText} = require('../src/formats');
 const {decodeBuffer} = require('../src/encoding');
 const {outputName, baseName, isOutputFile} = require('../src/translate');
 const {parseDotEnv} = require('../src/config');
@@ -85,6 +85,18 @@ test('ass: text with commas, tags and drawings', () => {
   assert.ok(out.includes('{\\p1}m 0 0 l 10 10{\\p0}'));
   assert.ok(out.includes('Comment: 0,0:00:00.00'));
   assert.ok(out.includes('Sign,,0,0,0,,ביי'));
+});
+
+test('edits from the compare view change only the subtitles edited', () => {
+  // ASS: the line not edited keeps its inline style tags byte for byte.
+  const ass = withEdits(parse(ASS), {1: 'Goodbye'});
+  assert.strictEqual(ass, ASS.replace(',,Bye', ',,Goodbye'));
+  // SRT: timing and numbering stay; a blank line typed into a subtitle cannot split it in two.
+  const srt = parse(SRT);
+  const out = withEdits(srt, {0: 'Hi.\r\n\r\nAll good?  '});
+  assert.match(out, /^1\n00:00:01,000 --> 00:00:03,500\nHi\.\nAll good\?\n\n2\n00:00:04,000 --> 00:00:06,000 X1:100 X2:200\n<i>Fine\.<\/i>\n/);
+  assert.strictEqual(parse(out).cues.length, srt.cues.length);
+  assert.strictEqual(withEdits(srt, {}), serialize(srt, srt.cues.map(c => c.text)));
 });
 
 test('lrc: metadata kept, repeated time tags handled', () => {

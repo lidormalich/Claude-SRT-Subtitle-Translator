@@ -9,7 +9,11 @@ const {spawn} = require('child_process');
 
 const {createProvider, listProviders, keyHelp} = require('./providers');
 const {translateContent, translateFile, collectInputs, outputName, SUB_EXT} = require('./translate');
-const {FORMATS} = require('./formats');
+const formats = require('./formats');
+const {decodeBuffer} = require('./encoding');
+const {validateDocs} = require('./validate');
+
+const {FORMATS} = formats;
 const {normalizeLang, LANGUAGES, isRTL} = require('./languages');
 const {GENRES} = require('./prompt');
 const {listModels, formatPrice, loadCatalog, findPrice, isEstimate} = require('./models');
@@ -100,6 +104,35 @@ function notesFor(dir, choice, targets) {
   return {file, glossary: file && c.mode !== 'fresh' ? loadNotes(file, targets) : empty()};
 }
 
+// validateDocs' reasons, as short codes the page shows in its own language.
+const issueCode = reason => (reason.startsWith('timestamp') ? 'timing' : reason.startsWith('unexpected') ? 'script' : reason);
+
+/**
+ * A translation next to its source, subtitle by subtitle, for the page's compare view.
+ * Each row has both timings and what looks wrong: timing, empty, untranslated, script (letters from another alphabet).
+ */
+function compare(source, translation) {
+  const src = formats.parse(source.text, null, source.name);
+  const tr = formats.parse(translation.text, null, translation.name);
+  // A converted file lists its subtitles in time order, so the source is compared in that order too.
+  const srcCues = tr.format === src.format ? src.cues : [...src.cues].sort((a, b) => a.start - b.start);
+  const issues = new Map();
+  for (const it of validateDocs({cues: srcCues}, tr, translation.to)) {
+    if (it.index >= 0) issues.set(it.index, [...(issues.get(it.index) || []), issueCode(it.reason)]);
+  }
+  return {
+    source: {name: source.name, count: src.cues.length},
+    translation: {name: translation.name, count: tr.cues.length, to: translation.to || null},
+    rows: tr.cues.map((c, i) => ({
+      time: [c.start, c.end],
+      sourceTime: srcCues[i] ? [srcCues[i].start, srcCues[i].end] : null,
+      source: srcCues[i] ? srcCues[i].text : null,
+      text: c.text,
+      issues: issues.get(i) || [],
+    })),
+  };
+}
+
 /**
  * Local web UI. Binds to 127.0.0.1 only: it can use the API keys on this machine and
  * read and write subtitle files, so it must not be reachable from the network.
@@ -155,7 +188,7 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
           },
         });
       }
-      const m = url.pathname.match(/^\/api\/job\/([\w-]+)(\/cancel|\/output)?$/);
+      const m = url.pathname.match(/^\/api\/job\/([\w-]+)(\/cancel|\/output|\/compare|\/source|\/edited)?$/);
       if (m && !m[2] && req.method === 'GET') {
         const job = jobs.get(m[1]);
         if (!job) return json(res, 404, {error: 'No such job'});
@@ -169,15 +202,29 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
       if (m) {
         const job = jobs.get(m[1]);
         if (!job) return json(res, 404, {error: 'No such job'});
-        if (m[2] === '/output') {
-          // The whole translated file, for the preview and the Save button. Only files this job produced.
-          const f = job.files[Number(body.file)];
-          const out = f && (job.onDisk ? f.written : f.outputs)[Number(body.index)];
-          if (!out) return json(res, 404, {error: 'No such translation'});
-          return json(res, 200, {name: out.name, content: job.onDisk ? fs.readFileSync(out.path, 'utf8') : out.content});
+        if (m[2] === '/cancel') {
+          job.abort.abort(new Error('cancelled'));
+          return json(res, 200, {ok: true});
         }
-        job.abort.abort(new Error('cancelled'));
-        return json(res, 200, {ok: true});
+        // Only files of this job: its sources, and the translations it produced.
+        const fi = Number(body.file);
+        const f = job.files[fi];
+        if (!f) return json(res, 404, {error: 'No such file'});
+        const source = () => ({name: f.name, text: decodeBuffer(job.onDisk ? fs.readFileSync(f.path) : job.sources[fi]).text});
+        if (m[2] === '/source') return json(res, 200, {name: f.name, content: source().text});
+        const out = (job.onDisk ? f.written : f.outputs)[Number(body.index)];
+        if (!out) return json(res, 404, {error: 'No such translation'});
+        const translation = {name: out.name, to: out.to, text: job.onDisk ? fs.readFileSync(out.path, 'utf8') : out.content};
+        // The whole translated file, for the preview and the Save button.
+        if (m[2] === '/output') return json(res, 200, {name: out.name, content: translation.text});
+        if (m[2] === '/compare') return json(res, 200, compare(source(), translation));
+        // '/edited': the translation with the subtitles changed on the page, everything else as it was.
+        const doc = formats.parse(translation.text, null, translation.name);
+        const edits = body.edits && typeof body.edits === 'object' && !Array.isArray(body.edits) ? body.edits : {};
+        for (const [k, v] of Object.entries(edits)) {
+          if (!/^\d+$/.test(k) || Number(k) >= doc.cues.length || typeof v !== 'string') return json(res, 400, {error: 'These edits do not match the translation'});
+        }
+        return json(res, 200, {name: out.name, content: formats.withEdits(doc, edits)});
       }
       if (url.pathname === '/api/models') {
         const out = await listModels(body.provider, {env, apiKey: body.apiKey || undefined, url: body.url || undefined, pricing: settings.pricing});
@@ -232,6 +279,8 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
         const abort = new AbortController();
         const job = {
           id, status: 'running', abort, onDisk, notesSaved: [],
+          // Dropped files, kept for the compare view and the original's download. Never sent with the progress.
+          sources: onDisk ? [] : inputs.map(f => Buffer.from(String(f.data || ''), 'base64')),
           engine: `${primary.label}${primary.model ? ` (${primary.model})` : ''}`,
           approx: llm && isEstimate(primary.id, primary.model, settings.pricing),
           files: inputs.map(f => ({name: f.name, path: f.path || null, dir: f.path ? path.dirname(f.path) : null, progress: {}, note: '', reports: null, outputs: [], written: [], error: null})),
@@ -253,10 +302,10 @@ function serve({port = 3210, env, settings = {}, open = false, strictPort = fals
                 const note = notes.get(path.dirname(inputs[i].path));
                 const out = await translateFile(inputs[i].path, {...common, ...hooks, glossary: note.glossary});
                 state.reports = out.reports;
-                state.written = out.written.map(w => ({path: w, name: path.basename(w)}));
+                state.written = out.written.map(w => ({path: w, name: path.basename(w), to: (out.reports.find(r => r.name === path.basename(w)) || {}).to}));
                 if (note.file && saveNotes(note.file, note.glossary) && !job.notesSaved.includes(note.file)) job.notesSaved.push(note.file);
               } else {
-                const out = await translateContent({...common, ...hooks, buffer: Buffer.from(String(inputs[i].data || ''), 'base64'), filename: inputs[i].name, glossary: shareUploads.glossary});
+                const out = await translateContent({...common, ...hooks, buffer: job.sources[i], filename: inputs[i].name, glossary: shareUploads.glossary});
                 state.reports = out.reports;
                 state.outputs = out.outputs;
               }

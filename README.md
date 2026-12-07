@@ -55,11 +55,11 @@ Both give the same result. The page takes you through eight steps:
 5. **Files:** a subtitle file or a whole folder, with or without its sub-folders.
 6. **About the title:** content type, a line about the characters, whether to read the whole title first, and where to keep the series notes (AI engines only).
 7. **Output:** format, bilingual, right-to-left punctuation fix, and whether to redo files already translated.
-8. **Translate:** progress for every file, then where each translation was saved.
+8. **Translate:** progress for every file, then where each translation was saved, with a button to compare it with the original and edit it.
 
 The terminal asks the main questions one after another: engine, key, languages, file or folder, content type and a line about the title, then the model and where to keep the series notes. The rest are flags there: the source language (`--from`), sub-folders (`-r`), reading the whole title first (`--no-analyze` to skip it), redoing finished files (`--force`), and the [output options](#output-options).
 
-The browser page adds what a terminal cannot: engine cards with their key status, a searchable model list with an estimated cost per film, a folder browser, a preview of each translated file, and a button that opens the folder. It works in light and dark mode, on a narrow window, and with the keyboard alone.
+The browser page adds what a terminal cannot: engine cards with their key status, a searchable model list with an estimated cost per film, a folder browser, a preview of each translated file, a side-by-side comparison with the original where any line can be edited, and a button that opens the folder. It works in light and dark mode, on a narrow window, and with the keyboard alone.
 
 <p>
   <img src="docs/screenshots/model.png" width="49%" alt="Model step: the provider's live model list with the price per million tokens and an estimated cost per film">
@@ -71,6 +71,24 @@ The browser page adds what a terminal cannot: engine cards with their key status
 </p>
 
 On the page you can also drop files instead of choosing a folder; the translations are then downloaded rather than saved next to the originals.
+
+### Compare and edit
+
+When a file is done, **Compare and edit** opens the original and the translation side by side, one row per subtitle:
+
+- **Time:** each subtitle's start and end. A ✓ means the translation has the same times; otherwise the translation's times are shown under the original's.
+- **Lines to check:** these translations are marked:
+  - empty ones;
+  - full sentences with no letter of the target language's alphabet, which look untranslated (this check runs only when the two languages are written in different alphabets);
+  - lines with letters from an alphabet that is in neither language.
+
+  The top line counts them, and a checkbox shows only those rows. These are the same checks as `validate`.
+- **Edit:** type into any translation. Edited rows are marked and each has an Undo link.
+- **Download:** the original, the translation, or the translation with your edits. The edited file keeps the translation's name and format, so it can take its place. Only the subtitles you edited change; for ASS, the others keep their styling tags.
+
+Edits are kept when you switch the page language. The page warns before you close it with edits you have not downloaded. Bilingual files have no comparison, since they already hold both languages.
+
+![Compare and edit: every subtitle's time, the original and the translation side by side, one translation edited](docs/screenshots/compare.png)
 
 The page is in English, Hebrew, Russian, Arabic, Spanish or French. It opens in your browser's language; the 🌐 menu at the top switches and remembers the choice. Hebrew and Arabic are laid out right to left. The terminal steps are in English.
 
@@ -328,7 +346,7 @@ If a provider rejects a request, the run stops with the provider's own message; 
 | `bin/srt-translate.js` | the command; checks the Node.js version, then runs `src/cli.js` |
 | `translator.js` | the v3 entry point and exports, kept for old scripts |
 | `src/cli.js` | options, the terminal questions, progress and the summary |
-| `src/server.js` | the local server behind the browser page |
+| `src/server.js` | the local server behind the browser page, and the comparison of a translation with its original |
 | `web/index.html`, `web/i18n.js` | the page, and its texts in every page language |
 | `src/translate.js` | files and folders: what to translate, output names, writing |
 | `src/pipeline.js` | batching, context, retries, fallback and the read-the-whole-title pass |
