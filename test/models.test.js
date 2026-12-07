@@ -6,7 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const {findPrice, priceInfo, modelsUrl, formatPrice} = require('../src/models');
+const {findPrice, priceInfo, modelsUrl, formatPrice, listModels, fromModelsDev, MODELS_DEV} = require('../src/models');
+const {PROVIDERS} = require('../src/providers/registry');
 const {PRICES} = require('../src/cost');
 const {NOTES_FILE, findNotes, notesPath, loadNotes, saveNotes, countNotes} = require('../src/series');
 
@@ -47,6 +48,67 @@ test('price lookup: the live list beats the built-in table, which is kept for wh
   assert.deepStrictEqual(priceInfo({}, 'anthropic', model), {price: table, approx: false}, 'offline: the built-in table');
   assert.deepStrictEqual(priceInfo(null, 'anthropic', model), {price: table, approx: false});
   assert.deepStrictEqual(priceInfo(changed, 'anthropic', model, {[model]: [1, 1]}), {price: [1, 1], approx: false}, 'config.json still wins');
+});
+
+test('models.dev: each provider\'s own models and prices', () => {
+  const lists = fromModelsDev({
+    groq: {models: {
+      'openai/gpt-oss-20b': {id: 'openai/gpt-oss-20b', name: 'GPT OSS 20B', release_date: '2025-08-05', cost: {input: 0.1, output: 0.5}, modalities: {output: ['text']}},
+      'whisper-large-v3': {id: 'whisper-large-v3', cost: {input: 1, output: 1}, modalities: {output: ['audio']}},
+      'llama-old': {id: 'llama-old', status: 'deprecated', cost: {input: 0.5, output: 0.5}},
+      'no-price': {id: 'no-price'},
+    }},
+    'someone-else': {models: {x: {id: 'x', cost: {input: 1, output: 1}}}},
+  });
+  assert.deepStrictEqual(Object.keys(lists), ['groq'], 'only providers this tool has');
+  assert.deepStrictEqual(lists.groq['openai/gpt-oss-20b'], {price: [0.1, 0.5], name: 'GPT OSS 20B', created: Date.parse('2025-08-05') / 1000});
+  assert.strictEqual(lists.groq['whisper-large-v3'], undefined, 'not a text model');
+  assert.strictEqual(lists.groq['llama-old'].old, true);
+  assert.strictEqual(lists.groq['no-price'].price, null);
+  for (const id of Object.keys(MODELS_DEV)) assert.ok(PROVIDERS[id], `${id} is a provider here`);
+
+  const both = {
+    openrouter: {'deepseek/deepseek-z': {price: [0.09, 0.18]}, 'cohere/command-z': {price: [0.3, 1.5]}},
+    providers: {
+      deepseek: {'deepseek-z': {price: [0.15, 0.6]}},
+      cohere: {'command-z': {price: [0, 0]}},
+      groq: lists.groq,
+      nvidia: {'nemo-x': {price: [0, 0]}},
+    },
+  };
+  assert.deepStrictEqual(priceInfo(both, 'deepseek', 'deepseek-z'), {price: [0.15, 0.6], approx: true}, 'the provider\'s own price, not OpenRouter\'s cheapest host');
+  assert.deepStrictEqual(priceInfo(both, 'groq', 'openai/gpt-oss-20b'), {price: [0.1, 0.5], approx: true}, 'gateways have a price now');
+  assert.deepStrictEqual(priceInfo(both, 'cohere', 'command-z').price, [0.3, 1.5], 'a zero loses to a real price elsewhere');
+  assert.strictEqual(priceInfo(both, 'nvidia', 'nemo-x').price, null, 'a zero alone may be a price not known yet: not "free"');
+  assert.deepStrictEqual(priceInfo(both, 'opencode', 'some-model-free').price, [0, 0], 'free by name');
+  assert.deepStrictEqual(findPrice(both, 'openrouter', 'deepseek/deepseek-z'), [0.09, 0.18]);
+  assert.strictEqual(findPrice(both, 'groq', 'unknown-model'), null);
+});
+
+test('model list without a key: the provider\'s current models from the public list', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lists-'));
+  const save = (name, models) => fs.writeFileSync(path.join(dir, name), JSON.stringify({time: Date.now(), models}));
+  save('model-prices.json', {});
+  save('provider-models.json', {groq: {
+    'new-model': {price: [0.2, 0.4], name: 'New Model', created: 2000},
+    'older-model': {price: [0.1, 0.2], name: 'Older Model', created: 1000},
+    'gone-model': {price: [1, 1], name: 'Gone', created: 3000, old: true},
+  }});
+  const out = await listModels('groq', {env: {}, cacheDir: dir});
+  assert.strictEqual(out.source, 'public');
+  assert.strictEqual(out.live, false);
+  assert.strictEqual(out.needsKey, true);
+  assert.deepStrictEqual(out.models.map(m => m.id), [PROVIDERS.groq.model, 'new-model', 'older-model'], 'the default first, then the newest; retired models left out');
+  assert.deepStrictEqual(out.models[1].price, [0.2, 0.4]);
+  assert.strictEqual(out.models[1].name, 'New Model');
+
+  const none = await listModels('cerebras', {env: {}, cacheDir: dir});
+  assert.strictEqual(none.source, 'built-in', 'not in the public list: the built-in one');
+
+  // A list where every model is marked retired is out of date: better those names than none.
+  save('provider-models.json', {perplexity: {sonar: {price: [1, 1], name: 'Sonar', created: 1, old: true}}});
+  assert.deepStrictEqual((await listModels('perplexity', {env: {}, cacheDir: dir})).models.map(m => m.id), ['sonar']);
+  fs.rmSync(dir, {recursive: true, force: true});
 });
 
 test('models endpoint is derived from the chat endpoint', () => {

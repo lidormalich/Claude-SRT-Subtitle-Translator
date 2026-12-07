@@ -133,7 +133,7 @@ test('says how to add a key, and stops on a wrong one without writing a file', a
 
   r = await cli(['--list-models', '-p', 'grok', '--config', cfg]);
   assert.strictEqual(r.code, 0);
-  assert.match(r.out, /add a key to see every model/);
+  assert.match(r.out, /add a key to see the models your account can use/);
   assert.match(r.out, /XAI_API_KEY/);
 
   r = await cli(['--list-models', '-p', 'openai', '--api-key', 'test', '--url', url, '--config', cfg]);

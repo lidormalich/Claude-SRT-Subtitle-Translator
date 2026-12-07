@@ -18,7 +18,7 @@ function priceOf(model, custom) {
   if (!model) return null;
   const table = {...PRICES, ...(custom || {})};
   if (table[model]) return table[model];
-  if (/:free$/.test(model)) return [0, 0];
+  if (/[:-]free$/.test(model)) return [0, 0];
   return null;
 }
 
