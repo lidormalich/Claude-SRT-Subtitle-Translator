@@ -185,6 +185,45 @@
   .saved { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--ok-soft); display:flex; flex-direction:column; gap:2px; }
   .saved b { color:var(--ok); }
   pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; max-height:420px; overflow:auto; white-space:pre-wrap; font:13px/1.5 var(--mono); margin:8px 0 0; unicode-bidi:plaintext; text-align:start; }
+  /* compare and edit */
+  dialog.cmp { width:min(1200px, 96vw); max-width:none; height:min(92vh, 1100px); max-height:none; padding:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); color:var(--ink); }
+  dialog.cmp[open] { display:flex; flex-direction:column; }
+  dialog.cmp::backdrop { background:rgba(10,14,22,.55); }
+  .cmp-head { display:flex; gap:12px; align-items:flex-start; padding:18px 22px 10px; }
+  .cmp-head .grow { flex:1; min-width:0; }
+  .cmp-head h2 { margin:0; font-size:20px; }
+  .cmp-bar { padding:0 22px 12px; border-bottom:1px solid var(--line); }
+  .cmp-bar .note { margin-top:0; margin-bottom:8px; }
+  .cmp-sum { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14.5px; margin-bottom:6px; }
+  .cmp-sum .ok { color:var(--ok); font-weight:600; }
+  .cmp-sum .warn { color:var(--warn); font-weight:600; }
+  .cmp-bar .check { padding:4px 0; }
+  .cmp-rows { overflow:auto; flex:1; overscroll-behavior:contain; }
+  .crow { display:grid; grid-template-columns:44px 132px minmax(0,1fr) minmax(0,1fr); gap:6px 14px; padding:10px 22px; border-top:1px solid var(--line); align-items:start; }
+  .crow.head { position:sticky; top:0; z-index:1; background:var(--soft); border-top:0; padding-top:8px; padding-bottom:8px; font-size:13px; font-weight:600; color:var(--mute); }
+  .crow.head > * { padding-top:0; }
+  .crow.check { box-shadow:inset 4px 0 0 var(--warn); }
+  [dir=rtl] .crow.check { box-shadow:inset -4px 0 0 var(--warn); }
+  .c-num { color:var(--mute); font-size:13px; padding-top:9px; font-variant-numeric:tabular-nums; }
+  .c-time { font-size:12.5px; padding-top:9px; display:grid; gap:2px; }
+  .c-time .path { font-size:12.5px; white-space:nowrap; }
+  .c-same { color:var(--ok); font-weight:700; }
+  .c-diff { color:var(--warn); font-weight:600; }
+  .c-src { white-space:pre-wrap; padding-top:7px; unicode-bidi:plaintext; text-align:start; }
+  .c-src.none { color:var(--mute); }
+  textarea.cmp-text { min-height:0; resize:vertical; padding:6px 10px; line-height:1.45; }
+  .crow.edited textarea.cmp-text { border-color:var(--accent); background:var(--accent-soft); }
+  .c-tags { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
+  .c-tags .badge { margin-top:4px; }
+  .c-tags button.link { font-size:13px; margin-top:4px; }
+  .cmp-rows.only-check .crow:not(.check):not(.head) { display:none; }
+  .cmp-empty { padding:18px 22px; color:var(--mute); }
+  @media (max-width: 760px) {
+    .crow { grid-template-columns:34px minmax(0,1fr); padding:10px 14px; }
+    .crow > .c-src, .crow > .c-tr { grid-column:2; }
+    .crow.head .c-src, .crow.head .c-tr { display:none; }
+    .cmp-head, .cmp-bar { padding-inline:14px; }
+  }
   .spin { display:inline-block; width:15px; height:15px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
@@ -315,6 +354,7 @@ function setLang(code, redraw = true) {
   $('uiLang').setAttribute('aria-label', T('app.language'));
   $('uiLang').value = L;
   if (redraw && meta) go(step, false);
+  if (redraw && cmp) renderCompare();
 }
 
 async function api(path, body) {
@@ -940,14 +980,149 @@ function outputActions(fi, oi, name, file) {
   const save = el('button', {type: 'button', class: file ? 'ghost small' : '', title: T('res.saveTitle', {name}),
     onclick: async () => { try { download(name, await outputText(fi, oi)); } catch (err) { problem.textContent = err.message; } }},
   file ? T('res.saveCopy') : T('res.save'));
+  // A bilingual file already shows both languages, one subtitle each: there is nothing to line up.
+  const compareBtn = /\.bilingual\.\w+$/i.test(name) ? null
+    : el('button', {type: 'button', class: 'ghost small', onclick: () => openCompare(fi, oi, name)}, T('res.compare'));
   return el('div', {},
     file ? el('div', {class: 'saved'}, el('b', {text: T('res.savedNext')}), el('span', {class: 'path', text: file})) : null,
-    el('div', {class: 'res'}, save, show),
+    el('div', {class: 'res'}, save, show, compareBtn),
     file ? null : el('div', {class: 'small', style: 'margin-top:6px'}, TE('res.savedAs', {name: el('span', {class: 'path', text: name})})),
     problem, pre);
 }
 
-window.addEventListener('beforeunload', e => { if (S.job && S.job.status === 'running') { e.preventDefault(); e.returnValue = ''; } });
+// ---------- compare and edit ----------
+// The original and the translation side by side, subtitle by subtitle, with the timing of each.
+// Edits are kept per translation while the page is open, so closing the window or a redraw loses nothing.
+const comparisons = new Map(); // job/file/output -> the server's comparison
+const edits = new Map(); // job/file/output -> Map(row -> edited text)
+const unsaved = new Set(); // translations with edits not downloaded yet
+let cmp = null; // the translation shown: {key, job, fi, oi, name, error}
+
+const clock = ms => {
+  const t = Math.max(0, Math.round(ms));
+  const p = (v, w = 2) => String(v).padStart(w, '0');
+  return `${p(Math.floor(t / 3600000))}:${p(Math.floor(t / 60000) % 60)}:${p(Math.floor(t / 1000) % 60)},${p(t % 1000, 3)}`;
+};
+// Start above end, so the time fits a narrow column.
+const span = pair => [el('span', {class: 'path', text: clock(pair[0])}), el('span', {class: 'path', text: `→ ${clock(pair[1])}`})];
+
+async function openCompare(fi, oi, name) {
+  const key = `${S.job.id}/${fi}/${oi}`;
+  cmp = {key, job: S.job.id, fi, oi, name, error: ''};
+  let d = $('cmp');
+  if (!d) {
+    d = el('dialog', {id: 'cmp', class: 'cmp', 'aria-labelledby': 'cmpTitle'});
+    d.addEventListener('close', () => { cmp = null; });
+    document.body.append(d);
+  }
+  renderCompare();
+  if (!d.open) d.showModal();
+  if (comparisons.has(key)) return;
+  try {
+    comparisons.set(key, await api(`/api/job/${cmp.job}/compare`, {file: fi, index: oi}));
+  } catch (err) {
+    if (cmp && cmp.key === key) cmp.error = err.message;
+  }
+  if (cmp && cmp.key === key) renderCompare();
+}
+
+function renderCompare() {
+  const d = $('cmp');
+  if (!d || !cmp) return;
+  const c = cmp;
+  const data = comparisons.get(c.key);
+  if (!edits.has(c.key)) edits.set(c.key, new Map());
+  const mine = edits.get(c.key);
+  const head = el('div', {class: 'cmp-head'},
+    el('div', {class: 'grow'}, el('h2', {id: 'cmpTitle', text: T('cmp.title')}), el('div', {class: 'jname', text: c.name})),
+    el('button', {type: 'button', class: 'ghost small', 'aria-label': T('cmp.close'), title: T('cmp.close'), onclick: () => d.close()}, '✕'));
+  if (!data) {
+    d.replaceChildren(head, el('div', {class: 'cmp-empty'}, c.error ? el('div', {class: 'note bad', role: 'alert', text: TS(c.error)}) : T('common.loading')));
+    return;
+  }
+
+  const rows = data.rows;
+  const late = rows.filter(r => r.issues.includes('timing')).length;
+  const toCheck = rows.filter(r => r.issues.length).length;
+  const problem = el('div', {class: 'err', role: 'alert'});
+  const editedCount = el('span', {class: 'ok'});
+  const saveEdited = el('button', {type: 'button', class: 'small'}, T('cmp.dlEdited'));
+  const refresh = () => {
+    editedCount.textContent = mine.size ? T('cmp.edited', {n: mine.size}) : '';
+    saveEdited.disabled = !mine.size;
+  };
+  const run = fn => async () => { problem.textContent = ''; try { await fn(); } catch (err) { problem.textContent = TS(err.message); } };
+  saveEdited.addEventListener('click', run(async () => {
+    const r = await api(`/api/job/${c.job}/edited`, {file: c.fi, index: c.oi, edits: Object.fromEntries(mine)});
+    download(r.name, r.content);
+    unsaved.delete(c.key);
+  }));
+
+  const list = el('div', {class: 'cmp-rows', tabindex: '-1'});
+  const filter = el('input', {type: 'checkbox', checked: false, onchange: e => {
+    list.classList.toggle('only-check', e.target.checked);
+    none.hidden = !(e.target.checked && !toCheck);
+  }});
+  const none = el('div', {class: 'cmp-empty', hidden: true, text: T('cmp.noneToCheck')});
+  const lang = data.translation.to ? langName(data.translation.to) : '';
+
+  const bar = el('div', {class: 'cmp-bar'},
+    data.source.count !== data.translation.count ? el('div', {class: 'note warn', text: T('cmp.countDiffers', {src: data.source.count, tr: data.translation.count})}) : null,
+    el('div', {class: 'cmp-sum'},
+      el('span', {class: late ? 'warn' : 'ok', text: late ? T('cmp.timingBad', {n: late}) : T('cmp.timingOk', {n: rows.length})}),
+      el('span', {class: toCheck ? 'warn' : 'ok', text: toCheck ? T('cmp.toCheck', {n: toCheck}) : T('cmp.allGood')}),
+      editedCount),
+    el('label', {class: 'check'}, filter, el('span', {}, el('b', {text: T('cmp.onlyCheck')}))),
+    el('div', {class: 'row'},
+      el('button', {type: 'button', class: 'ghost small', onclick: run(async () => { const r = await api(`/api/job/${c.job}/source`, {file: c.fi}); download(r.name, r.content); })},
+        T('cmp.dlOriginal')),
+      el('button', {type: 'button', class: 'ghost small', onclick: run(async () => download(c.name, await outputText(c.fi, c.oi)))}, T('cmp.dlTranslation')),
+      saveEdited),
+    el('div', {class: 'small', style: 'margin-top:6px', text: T('cmp.dlHint', {name: c.name})}),
+    problem);
+
+  list.append(el('div', {class: 'crow head', 'aria-hidden': 'true'},
+    el('div', {text: '#'}), el('div', {text: T('cmp.time')}), el('div', {class: 'c-src', text: T('cmp.original')}),
+    el('div', {class: 'c-tr', text: lang ? T('cmp.translationIn', {lang}) : T('cmp.translation')})));
+  rows.forEach((r, i) => {
+    const original = r.text;
+    const timing = r.issues.includes('timing');
+    const box = el('textarea', {class: 'cmp-text', dir: 'auto', rows: String(Math.max(1, (mine.get(i) ?? original).split('\n').length)),
+      'aria-label': T('cmp.rowAria', {n: i + 1}), value: mine.has(i) ? mine.get(i) : original});
+    const mark = el('span', {class: 'badge info', text: T('cmp.editedMark')});
+    const undo = el('button', {type: 'button', class: 'link', 'aria-label': T('cmp.undoAria', {n: i + 1}), onclick: () => { box.value = original; changed(); box.focus(); }}, T('cmp.undo'));
+    const line = el('div', {class: `crow${r.issues.length ? ' check' : ''}`},
+      el('div', {class: 'c-num', text: num(i + 1)}),
+      el('div', {class: 'c-time'},
+        span(r.sourceTime || r.time),
+        timing
+          ? el('span', {class: 'c-diff'}, TE('cmp.timeTranslation', {time: el('span', {class: 'c-time'}, span(r.time))}))
+          : el('span', {class: 'c-same'}, '✓ ', el('span', {class: 'small', text: T('cmp.sameTime')}))),
+      el('div', {class: `c-src${r.source === null ? ' none' : ''}`, dir: 'auto', text: r.source === null ? T('cmp.noOriginal') : r.source}),
+      el('div', {class: 'c-tr'}, box,
+        el('div', {class: 'c-tags'},
+          r.issues.includes('empty') ? el('span', {class: 'badge warn', text: T('cmp.empty')}) : null,
+          r.issues.includes('untranslated') ? el('span', {class: 'badge warn', text: T('cmp.untranslated')}) : null,
+          r.issues.includes('script') ? el('span', {class: 'badge warn', text: T('cmp.script')}) : null,
+          mark, undo)));
+    const changed = () => {
+      if (box.value === original) mine.delete(i); else mine.set(i, box.value);
+      if (mine.size) unsaved.add(c.key); else unsaved.delete(c.key);
+      mark.hidden = undo.hidden = !mine.has(i);
+      line.classList.toggle('edited', mine.has(i));
+      refresh();
+    };
+    box.addEventListener('input', changed);
+    mark.hidden = undo.hidden = !mine.has(i);
+    line.classList.toggle('edited', mine.has(i));
+    list.append(line);
+  });
+  list.append(none);
+  refresh();
+  d.replaceChildren(head, bar, list);
+}
+
+window.addEventListener('beforeunload', e => { if ((S.job && S.job.status === 'running') || unsaved.size) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- start ----------
 (async () => {

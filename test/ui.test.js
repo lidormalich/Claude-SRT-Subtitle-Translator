@@ -192,6 +192,28 @@ async function pageFlow(base, {show, s1, cfg}) {
   const upText = (await post(`/api/job/${up.data.id}/output`, {file: 0, index: 0})).data.content;
   assert.strictEqual(upText.trim().split(/\n\s*\n/).length, 420);
   assert.match(upText, /420\n00:20:57,000 --> 00:20:59,000\nשורה מתורגמת/);
+
+  // Compare and edit, for a dropped file: every subtitle next to its original, at the same time.
+  const upCmp = (await post(`/api/job/${up.data.id}/compare`, {file: 0, index: 0})).data;
+  assert.strictEqual(upCmp.rows.length, 420);
+  assert.deepStrictEqual([upCmp.source.count, upCmp.translation.count, upCmp.translation.to], [420, 420, 'he']);
+  assert.ok(upCmp.rows.every(r => r.issues.length === 0 && r.time.join() === r.sourceTime.join()));
+  assert.deepStrictEqual([upCmp.rows[419].source, upCmp.rows[419].time], ['Line 420', [1257000, 1259000]]);
+  assert.deepStrictEqual((await post(`/api/job/${up.data.id}/source`, {file: 0})).data, {name: 'Long.srt', content: long});
+  const edited = (await post(`/api/job/${up.data.id}/edited`, {file: 0, index: 0, edits: {1: 'שורה שתוקנה ביד'}})).data;
+  assert.strictEqual(edited.name, 'Long.he.srt');
+  assert.strictEqual(edited.content, upText.replace(/^(2\n\S+ --> \S+\n)[^\n]+/m, '$1שורה שתוקנה ביד'));
+  assert.strictEqual((await post(`/api/job/${up.data.id}/edited`, {file: 0, index: 0, edits: {420: 'no such subtitle'}})).status, 400);
+  assert.strictEqual((await post(`/api/job/${up.data.id}/compare`, {file: 1, index: 0})).status, 404);
+
+  // For a file on disk, the comparison reads the translation as it is now: a shifted time or an English line shows.
+  const heFile = path.join(s1, 'Web.S01E01.he.srt');
+  const shifted = fs.readFileSync(heFile, 'utf8').replace('00:00:01,000 -->', '00:00:01,400 -->').replace(/^(3\n\S+ --> \S+\n)[^\n]+/m, '$1This is spoken line number 3 of the episode.');
+  fs.writeFileSync(heFile, shifted);
+  const diskCmp = (await post(`/api/job/${start.data.id}/compare`, {file: 0, index: 0})).data;
+  assert.strictEqual(diskCmp.translation.to, 'he');
+  assert.deepStrictEqual(diskCmp.rows.map((r, i) => [i, r.issues]).filter(([, x]) => x.length), [[1, ['timing']], [2, ['untranslated']]]);
+  assert.deepStrictEqual([diskCmp.rows[1].sourceTime, diskCmp.rows[1].time], [[1000, 1800], [1400, 1800]]);
   assert.match(fs.readFileSync(path.join(s1, 'Web.S01E02.he.srt'), 'utf8'), /שורה מתורגמת/);
   assert.deepStrictEqual(job.notesSaved, [path.join(show, 'subtitle-glossary.json')]);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(show, 'subtitle-glossary.json'), 'utf8')).he.characters[0].target, 'דנה');

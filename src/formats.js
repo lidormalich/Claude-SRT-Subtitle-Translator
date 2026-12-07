@@ -281,4 +281,18 @@ function serialize(doc, translations, opts = {}) {
 /** Dialogue only, no timing: for summaries or feeding other tools. */
 const extractText = doc => doc.cues.map(c => stripTags(c.text).replace(/\n/g, ' ')).join('\n') + '\n';
 
-module.exports = {FORMATS, detectFormat, parse, serialize, extractText, stripTags, msToSrt};
+/**
+ * The same document with some subtitles' text replaced: `edits` is {cueIndex: text}.
+ * Timing, numbering and everything else are written back as they were; in ASS, lines not edited are kept byte for byte.
+ */
+function withEdits(doc, edits) {
+  const edited = i => Object.hasOwn(edits, i);
+  // A blank line would end an SRT or VTT subtitle early: keep the text's lines, drop empty ones.
+  const clean = t => String(t).replace(/\r\n?/g, '\n').split('\n').map(l => l.trimEnd()).filter(l => l.trim()).join('\n');
+  const texts = doc.cues.map((c, i) => (edited(i) ? clean(edits[i]) : c.text));
+  const out = WRITERS[doc.format](doc, texts);
+  if (doc.format !== 'ass') return out;
+  return out.split('\n').map((line, li) => (doc.refs[li] !== undefined && !edited(doc.refs[li]) ? doc.lines[li] : line)).join('\n');
+}
+
+module.exports = {FORMATS, detectFormat, parse, serialize, withEdits, extractText, stripTags, msToSrt};
