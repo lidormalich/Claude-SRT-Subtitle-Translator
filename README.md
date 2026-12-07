@@ -61,15 +61,13 @@ The browser page adds what a terminal cannot: engine cards with their key status
   <img src="docs/screenshots/about.png" width="49%" alt="About the title: content type, a line about the characters, and where to keep the series notes">
 </p>
 <p>
-  <img src="docs/screenshots/preview.png" width="49%" alt="Done: three episodes translated to Hebrew and saved next to the originals, with a preview of the first">
+  <img src="docs/screenshots/preview.png" width="49%" alt="Done: three episodes translated from Spanish to English and saved next to the originals, with a preview of the first">
   <img src="docs/screenshots/review-dark.png" width="49%" alt="The last step in dark mode: every choice with a link to change it, then Translate">
 </p>
 
 On the page you can also drop files instead of choosing a folder; the translations are then downloaded rather than saved next to the originals.
 
 The page is in English, Hebrew, Russian, Arabic, Spanish or French. It opens in your browser's language; the 🌐 menu at the top switches and remembers the choice. Hebrew and Arabic are laid out right to left. The terminal steps are in English.
-
-<img src="docs/screenshots/hebrew.png" width="49%" alt="The first step of the page in Hebrew, laid out right to left, with the language menu at the top">
 
 
 The page runs on your own computer (`http://localhost:3210`, or the next free port): keep the terminal window open while you use it, and press Ctrl+C there to stop. It answers only its own page, so other websites cannot reach it, because it can read your subtitle folders and use the API keys on your machine. Keys typed on the page can be remembered in that browser; keys in `.env` work for both.
